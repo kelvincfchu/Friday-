@@ -674,6 +674,24 @@
   .sc-mid{ display:flex; align-items:center; gap:8px; margin:6px 0 2px; } .sc-mid .sc-title{ margin:0; min-width:0; }
   .pk-day span{ line-height:2; }
 
+  /* ===== 旅行社精選 ===== */
+  .tour-list{ display:flex; gap:12px; overflow-x:auto; padding:2px 2px 14px; margin:0 -2px 6px; scroll-snap-type:x mandatory; }
+  .tour-card{ flex:0 0 232px; background:var(--card); border-radius:22px; overflow:hidden; box-shadow:0 10px 26px rgba(86,60,180,.16); scroll-snap-align:start; cursor:pointer; transition:transform .15s; }
+  .tour-card:active{ transform:scale(.98); }
+  .tour-top{ display:flex; align-items:center; gap:12px; padding:16px; color:#fff; }
+  .tour-em{ font-size:34px; } .tour-dur{ font-size:13px; font-weight:700; opacity:.92; } .tour-city{ font-size:18px; font-weight:800; line-height:1.25; }
+  .tour-body{ padding:12px 14px 14px; } .tour-title{ font-size:15.5px; font-weight:800; } .tour-tag{ font-size:12px; opacity:.65; margin-top:2px; }
+  .tour-thumbs{ display:flex; gap:6px; margin:10px 0 8px; } .tour-chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .tour-chips span{ font-size:11px; font-weight:700; padding:3px 9px; border-radius:100px; background:rgba(124,92,255,.12); color:#6A49E8; }
+
+  .ex-chips{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 6px; } .ex-chips .chip{ flex:0 0 auto; }
+  .explore-card .th{ margin-right:2px; }
+
+  .ex-search{ display:flex; align-items:center; gap:8px; background:var(--card); border-radius:100px; padding:10px 16px; box-shadow:0 6px 18px rgba(86,60,180,.12); margin:0 0 14px; }
+  .ex-search input{ flex:1; border:0; outline:0; background:transparent; font-size:14px; color:inherit; min-width:0; }
+  .guide-card{ padding:14px 16px; } .gd-row{ display:flex; gap:10px; font-size:12.5px; line-height:1.55; margin-bottom:8px; } .gd-row b{ flex:0 0 76px; } .gd-row span{ opacity:.8; }
+  .gd-h{ font-weight:800; font-size:13.5px; margin:12px 0 8px; } .gd-spot{ display:flex; gap:10px; align-items:center; margin-bottom:8px; } .gd-spot b{ font-size:13px; }
+
 </style>
 </head>
 <body data-theme="light">
@@ -1110,7 +1128,7 @@ function renderTopBar(title, sub){
       ${state.screen==="plan" ? `<button class="back-btn" onclick="goHome()">‹</button>` : `<div class="brand-mark" onclick="goHome()" title="我的旅程">途</div>`}
       <div><h1>${title}</h1>${sub?`<div class="sub">${sub}</div>`:""}</div>
     </div>
-    <span class="top-chip">${TRIP.isMexico?"🇲🇽 CDMX":tripEmoji(TRIP)+" "+esc(trunc(TRIP.dest.name,6))}</span>
+    <span class="top-chip">${!state.activeTripId?"✨ Friday":(TRIP.isMexico?"🇲🇽 CDMX":tripEmoji(TRIP)+" "+esc(trunc(TRIP.dest.name,6)))}</span>
   </div>`;
 }
 function renderTabBar(){
@@ -4010,6 +4028,56 @@ function paintThumbs(){
   });
 }
 
+/* ===================== 探索：旅行社精選行程 ===================== */
+const PK_TOURS = [
+  {city:"京都", themes:["history"], nights:2, pace:"mid", title:"古都歷史之旅", tag:"寺社・古城・町家", season:"spring"},
+  {city:"京都", themes:["history","nature"], nights:4, pace:"relax", title:"千年古都文化之旅", tag:"慢遊京都", season:"autumn"},
+  {city:"東京", themes:["shop","food"], nights:4, pace:"fast", title:"遊走都市", tag:"潮流・美食・夜景", season:"spring"},
+  {city:"東京", themes:["history","art"], nights:2, pace:"mid", title:"江戶文化之旅", tag:"淺草・上野・博物館", season:"spring"},
+  {city:"大阪", themes:["food","family"], nights:2, pace:"mid", title:"大阪吃貨之旅", tag:"道頓堀・街頭小食"},
+  {city:"首爾", themes:["shop","food"], nights:2, pace:"mid", title:"首爾潮流美食之旅", tag:"明洞・弘大・宮殿"},
+  {city:"巴黎", themes:["art","history"], nights:3, pace:"mid", title:"巴黎藝術文化之旅", tag:"羅浮宮・鐵塔・塞納河"},
+  {city:"倫敦", themes:["history","art"], nights:4, pace:"mid", title:"英倫歷史之旅", tag:"皇室・博物館・古蹟"},
+  {city:"紐約", themes:["art","shop"], nights:3, pace:"fast", title:"曼哈頓都會探索", tag:"地標・博物館・購物"},
+  {city:"芝加哥", themes:["art","history"], nights:3, pace:"mid", title:"建築之都藝術之旅", tag:"建築・博物館・湖畔"},
+  {city:"墨西哥城", themes:["history","food"], nights:4, pace:"mid", title:"探索古文明", tag:"金字塔・市集・墨西哥菜"}
+];
+const TOUR_BG = ["linear-gradient(135deg,#7C5CFF,#FF5FA2)","linear-gradient(135deg,#FF9A3C,#FF5FA2)","linear-gradient(135deg,#2BB6A8,#5B8CFF)","linear-gradient(135deg,#5B8CFF,#7C5CFF)"];
+function tourDest(t){ return POPULAR_DEST.find(d=>d.name===t.city); }
+function tourPool(t){ const d = tourDest(t), k = d && builtinKey(d); return k ? builtinPool(k) : []; }
+function tourSpots(t, n){
+  const pool = tourPool(t), m = x=>(x.th||[]).filter(h=>t.themes.includes(h)).length;
+  return pool.filter(x=>!x.far).map((x,i)=>({x,i,m:m(x)})).sort((a,b)=>b.m-a.m||a.i-b.i).slice(0,n).map(o=>o.x);
+}
+function thumbOfSpot(x, sz){ return thumbHtml({wiki:WIKI_T[x.id], lat:x.lat, lng:x.lng, em:(x.th&&x.th[0]&&THEMES[x.th[0]])?THEMES[x.th[0]].em:"📍"}, sz); }
+function renderTours(){
+  return `<div class="tour-head"><h2 class="section-title" style="margin:0;">🧳 旅行社精選行程</h2><div class="muted" style="font-size:12px;margin:4px 0 10px;">現成行程，一撳睇詳情，再撳「用呢個行程」就建立旅程</div></div>
+  <div class="tour-list">${PK_TOURS.map((t,i)=>{ const d = tourDest(t); if(!d) return "";
+    return `<div class="tour-card" onclick="openTour(${i})">
+      <div class="tour-top" style="background:${TOUR_BG[i%TOUR_BG.length]}"><span class="tour-em">${d.em}</span><div><div class="tour-dur">${pkLabel(t.nights)}</div><div class="tour-city">${esc(t.city)}</div></div></div>
+      <div class="tour-body"><div class="tour-title">${esc(t.title)}</div><div class="tour-tag">${esc(t.tag)}</div>
+        <div class="tour-thumbs">${tourSpots(t,5).map(x=>thumbOfSpot(x,"sm")).join("")}</div>
+        <div class="tour-chips">${t.themes.map(h=>`<span>${THEMES[h].em} ${THEMES[h].l}</span>`).join("")}</div></div></div>`; }).join("")}</div>`;
+}
+function openTour(i){
+  const t = PK_TOURS[i], d = tourDest(t); if(!d) return;
+  const season = t.season || seasonOfDate(new Date(Date.now()+30*86400000).toISOString().slice(0,10), d.lat);
+  state.pk = { dest:{name:d.name, sub:d.sub||"", lat:d.lat, lng:d.lng, tz:d.tz, em:d.em}, q:"", nights:t.nights, themes:[...t.themes], season, pool:tourPool(t), loading:false, err:false, apply:null };
+  setState({tourOpen:i});
+}
+function closeTour(){ state.pk = null; setState({tourOpen:null}); }
+function tourApply(){ const i = state.tourOpen, t = PK_TOURS[i]; state.tourOpen = null; openPkApply(t.pace); }
+function renderTourSheet(){
+  const i = state.tourOpen; if(i==null || !PK_TOURS[i] || !state.pk) return "";
+  const t = PK_TOURS[i], p = pk(), d = p.dest, days = planFor(t.nights, t.pace), cost = pkCost(days);
+  return sheet("tour", `
+    <div class="tour-top" style="background:${TOUR_BG[i%TOUR_BG.length]};border-radius:18px;margin-bottom:12px;"><span class="tour-em">${d.em}</span><div><div class="tour-dur">${pkLabel(t.nights)} · ${PK_PACES[t.pace].l}</div><div class="tour-city">${esc(t.title)}</div></div></div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px;">${esc(d.name)} · ${esc(t.tag)} · ${pkTag()}${cost&&builtinKey(d)?` · 預測 ${fmtAmtRaw(cost)}`:""}</div>
+    <div class="pk-days">${days.map((x,n)=>`<div class="pk-day"><b>D${n+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>thumbHtml(y,"xs")+esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
+    <button class="btn btn-primary" style="margin-top:14px;" onclick="tourApply()">✨ 用呢個行程</button>
+    <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="closeTour()">返回</button>`, "closeTour()", 88, 60);
+}
+
 /* ===================== 智能層：相片浮水印 / 交通資訊 / 下一步倒數 / 小助手 ===================== */
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} }
 
@@ -4225,7 +4293,7 @@ function assistantReply(q){
   }
   if(has(/附近|推介|推薦|仲有咩|加.*景點|去邊玩|好玩/)){
     const picks = nearbyPicks();
-    if(!picks) return {t:"呢個目的地未有內置推介資料。你可以去「跟團 → 行程套餐」搵建議，或者撳 ＋ 新增景點。", acts:[{l:"＋ 新增景點", fn:()=>{ closeAssistant(); setState({addMenu:true}); }}]};
+    if(!picks) return {t:"呢個目的地未有內置推介資料。你可以去「探索」揀旅行社精選行程，或者撳 ＋ 新增景點。", acts:[{l:"＋ 新增景點", fn:()=>{ closeAssistant(); setState({addMenu:true}); }}]};
     return {t:"按今日行程位置，附近仲有：<br>"+picks.map(p=>`• <b>${esc(p.name)}</b> ${p.hint?"— "+esc(p.hint):""}`).join("<br>"), acts:picks.map(p=>({l:"＋ "+trunc(p.name,12), fn:()=>addPoolSpot(p.id)}))};
   }
   if(has(/交通|點去|路程|的士|taxi|地鐵|行路|轉乘|車|uber/)){
@@ -4485,8 +4553,7 @@ function bringList(day){
 
 /* ----- 畫面 ----- */
 function renderGuideScreen(){
-  if(state.guideTab==="find") return renderFindScreen();
-  return renderGuideToday().replace('<div class="screen" data-keepscroll="screen">', '<div class="screen" data-keepscroll="screen">'+guideTabs());
+  return renderGuideToday();
 }
 function renderGuideToday(){
   const clk = clockNow();
@@ -4604,44 +4671,86 @@ function renderGuideToday(){
 }
 
 /* ===================== EXPLORE (recommendations) ===================== */
+function exCities(){ return POPULAR_DEST.filter(d=>builtinKey(d)).map(d=>({key:builtinKey(d), d})); }
+function exKey(){ return state.exCity || (state.activeTripId && builtinKey(TRIP.dest)) || "chi"; }
+function exFmt(n, key){
+  if(!n) return "免費";
+  const c = DEST_DATA[key].cur, r = c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : RATES[c]);
+  return c==="CAD" ? `約 $${Math.round(n)} CAD` : `約 $${Math.round(n/r)} CAD／${(CUR_SYM[c]||"$")}${Math.round(n).toLocaleString()} ${c}`;
+}
+function exCanAdd(key){ return !!state.activeTripId && builtinKey(TRIP.dest)===key; }
+function exMapUrl(x){ return gmapsDirUrl(x.lat, x.lng, x.name, x.addr||""); }
+function exOpenMap(kind, id, k){
+  k = k || exKey(); const x = (kind==="f" ? builtinFood(k) : builtinPool(k)).find(y=>y.id===id); if(!x) return;
+  window.open(exMapUrl(x), "_blank", "noopener");
+}
+function exPickCity(k){ state.exCity = k; render(); }
+function exAddSpot(id, k){
+  k = k || exKey(); const p = builtinPool(k).find(x=>x.id===id), day = curDay(); if(!p || !exCanAdd(k)) return;
+  if(day.items.some(i=>i.title===p.name)){ toast("「"+p.name+"」已經喺 "+day.date+" 嘅行程"); return; }
+  pushItemToActiveDay(mkItem({type:p.ticket?"ticket":"spot", title:p.name, nameEs:p.es||"", lat:p.lat, lng:p.lng, addr:p.addr||"", durMin:p.dur||null, budgetMXN:p.cost||0, hint:p.hint||"", wiki:WIKI_T[p.id]||undefined, em:(p.th&&p.th[0]&&THEMES[p.th[0]]?THEMES[p.th[0]].em:undefined)}));
+}
+function exAddFood(id, k){
+  k = k || exKey(); const f = builtinFood(k).find(x=>x.id===id), day = curDay(); if(!f || !exCanAdd(k)) return;
+  if(day.items.some(i=>i.title===f.name)){ toast("「"+f.name+"」已經喺 "+day.date+" 嘅行程"); return; }
+  pushItemToActiveDay(itemFromFood(f));
+}
+function exNewTrip(k){
+  const i = POPULAR_DEST.findIndex(d=>builtinKey(d)===k); if(i<0) return;
+  state.screen = "home"; startNewTrip(); destList = POPULAR_DEST; pickDest(i);
+}
 function renderExploreScreen(){
-  const day = curDay();
+  const key = exKey(), cities = exCities(), cur = cities.find(c=>c.key===key) || cities[0], d = cur.d, add = exCanAdd(key);
+  const pool = builtinPool(key), food = builtinFood(key);
+  const chips = cities.map(c=>`<span class="chip ${c.key===key?"selected":""}" onclick="exPickCity('${c.key}')">${c.d.em} ${esc(c.d.name)}</span>`).join("");
+  const spotCard = (x, key)=>{
+    const add = exCanAdd(key);
+    const thm = (x.th||[]).slice(0,3).map(t=>THEMES[t]?THEMES[t].em:"").join("");
+    return `<div class="card explore-card">
+      ${thumbOfSpot(x,"lg")}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:13.5px;">${esc(x.name)}${x.far?' <em class="sp-far">一日遊</em>':""}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${thm} ${x.dur?`約 ${fmtMin(x.dur)} · `:""}${exFmt(x.cost,key)}${x.ticket?" · 🎫 建議預約":""}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(x.hint||"")}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          ${add?`<button class="btn btn-outline btn-sm" style="flex:1" onclick="exAddSpot('${x.id}','${key}')">加入行程</button>`:""}
+          <button class="btn btn-teal btn-sm" style="flex:1" onclick="exOpenMap('s','${x.id}','${key}')">📍 睇位置</button>
+        </div>
+      </div></div>`;
+  };
+  const foodCard = (f, key)=>{ const add = exCanAdd(key); return `<div class="card explore-card">
+      ${thumbHtml({wiki:undefined, lat:f.lat, lng:f.lng, em:"🍽", type:"meal"},"lg")}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:13.5px;">${esc(f.name)}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${MEAL_LABEL[f.meal]} · ${exFmt(f.costMXN,key)}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(f.note||"")}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          ${add?`<button class="btn btn-outline btn-sm" style="flex:1" onclick="exAddFood('${f.id}','${key}')">加入行程</button>`:""}
+          <button class="btn btn-teal btn-sm" style="flex:1" onclick="exOpenMap('f','${f.id}','${key}')">📍 睇位置</button>
+        </div>
+      </div></div>`; };
+  EX_CARDS = {spotCard, foodCard};
   return `
-  ${renderTopBar("探索景點", TRIP.isMexico ? "墨西哥城推介" : esc(TRIP.dest.name))}
+  ${renderTopBar("探索", "旅行社精選行程 · 景點")}
   <div class="screen" data-keepscroll="screen">
-    <p class="muted" style="font-size:12px;margin-top:0;">價錢約數，CAD／MXN 同時顯示（1 CAD ≈ ${MXN_PER_CAD} MXN），實際以當地匯率同票價為準。</p>
-    <div class="field"><label class="field-label">加入到邊一日？</label>
-      <select onchange="setState({activeDay:+this.value})">${state.planDays.map((d,i)=>`<option value="${i}" ${i===state.activeDay?'selected':''}>${d.date}</option>`).join("")}</select></div>
-    ${!TRIP.isMexico ? `<div class="card" style="padding:16px;"><div style="font-size:15px;font-weight:800;">🔎 ${esc(TRIP.dest.name)} 暫時未有內置推介</div><div class="muted" style="font-size:12.5px;margin-top:6px;">撳「行程規劃」嘅 ＋ → 景點／餐廳，用搜尋框搵任何地方（街名、橫巷都得）。</div><button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="setState({screen:'plan',addMenu:true})">＋ 去新增</button></div>` : ""}
-    <h2 class="section-title" ${TRIP.isMexico?"":'style="display:none"'}>景點</h2>
-    ${!TRIP.isMexico ? "" : CDMX_SPOTS.map(s=>`
-      <div class="card explore-card">
-        <div class="explore-thumb">${iconForTag(s.tag)}</div>
-        <div style="flex:1;">
-          <div style="font-weight:700;font-size:13.5px;">${esc(s.name)}</div>
-          <div class="muted" style="font-size:11.5px;margin-top:2px;">${s.tag} · ${costLine(s)}${s.ticket?" · 建議預約":""}</div>
-          <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(s.note)}</div>
-          <div style="display:flex;gap:8px;margin-top:8px;">
-            <button class="btn btn-outline btn-sm" style="flex:1" onclick="quickAddSpot('${s.id}')">加入行程</button>
-            <button class="btn btn-teal btn-sm" style="flex:1" onclick="openDirectionsTo('${s.id}')">📍 睇位置</button>
-          </div>
-        </div>
-      </div>`).join("")}
-    <h2 class="section-title" ${TRIP.isMexico?"":'style="display:none"'}>餐廳建議</h2>
-    <p class="muted" style="font-size:11.5px;margin-top:0;">示範參考：營業時間、價錢同位置請出發前自己再確認。</p>
-    ${!TRIP.isMexico ? "" : CDMX_FOOD.map(f=>`
-      <div class="card explore-card">
-        <div class="explore-thumb" style="background:#E39B2D;">🍽</div>
-        <div style="flex:1;">
-          <div style="font-weight:700;font-size:13.5px;">${esc(f.name)}</div>
-          <div class="muted" style="font-size:11.5px;margin-top:2px;">${MEAL_LABEL[f.meal]} · ${moneyBoth(f.costMXN)}</div>
-          <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(f.note)}</div>
-          <div style="display:flex;gap:8px;margin-top:8px;">
-            <button class="btn btn-outline btn-sm" style="flex:1" onclick="quickAddFood('${f.id}')">加入行程</button>
-            <button class="btn btn-teal btn-sm" style="flex:1" onclick="openDirectionsToFood('${f.id}')">📍 睇位置</button>
-          </div>
-        </div>
-      </div>`).join("")}
+    <div class="ex-search"><span>🔎</span><input id="ex-q" type="search" placeholder="搜尋景點、餐廳、城市（例如：清水寺、博物館、美食）" value="${esc(state.exQ||"")}" oninput="exSearch(this.value)"></div>
+    <div id="ex-res" style="${state.exQ?"":"display:none"}">${state.exQ?exResultsHtml(state.exQ):""}</div>
+    <div id="ex-main" style="${state.exQ?"display:none":""}">
+    ${renderTours()}
+    <h2 class="section-title">⭐ 推薦景點攻略</h2>
+    <div class="ex-chips">${chips}</div>
+    ${exGuideHtml(key)}
+    <h2 class="section-title">📍 所有內置景點</h2>
+    <p class="muted" style="font-size:12px;margin:8px 0;">價錢係約數，出發前請確認。${d.em} ${esc(d.name)}：${pool.length} 個景點、${food.length} 間餐廳。</p>
+    ${add ? `<div class="field"><label class="field-label">加入到邊一日？</label>
+      <select onchange="setState({activeDay:+this.value})">${state.planDays.map((dd,i)=>`<option value="${i}" ${i===state.activeDay?'selected':''}>${dd.date}</option>`).join("")}</select></div>`
+      : `<div class="card" style="padding:14px;margin-bottom:10px;"><div class="muted" style="font-size:12.5px;">${state.activeTripId?`你而家嘅旅程係 ${esc(TRIP.dest.name)}，所以呢度只可以睇位置。`:"揀咗目的地之後，就可以一撳加入行程。"}</div><button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="exNewTrip('${key}')">✨ 用 ${esc(d.name)} 開新旅程</button></div>`}
+    <h3 class="section-title" style="font-size:15px;">景點</h3>
+    ${pool.map(x=>spotCard(x,key)).join("")}
+    <h3 class="section-title" style="font-size:15px;">餐廳建議</h3>
+    <p class="muted" style="font-size:11.5px;margin-top:0;">參考資料：營業時間、價錢同位置請出發前自己再確認。</p>
+    ${food.map(f=>foodCard(f,key)).join("")}
+    </div>
   </div>
   ${renderTabBar()}`;
 }
@@ -4785,6 +4894,67 @@ function exportOffline(){
     setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
     toast("已下載離線版行程（如果冇反應，可能係瀏覽器擋咗下載）");
   }catch(e){ toast("下載失敗："+e.message); }
+}
+
+let EX_CARDS = null;
+const CITY_GUIDE = {
+  mex:{best:"3–5 月同 10–11 月（乾爽季節）", go:"Uber／DiDi 好平，地鐵單程票價錢低；晚上盡量叫車", tip:"城市海拔約 2,240 米，first day 行慢啲；飲樽裝水"},
+  tokyo:{best:"3–4 月櫻花、10–11 月紅葉", go:"用 Suica／PASMO 交通卡搭地鐵同 JR，好方便", tip:"熱門展館同展望台建議預早網上訂票；多數店舖唔使俾小費"},
+  chi:{best:"5–9 月（夏天最舒服）；冬天好凍", go:"CTA 地鐵（L 線）可以用 Ventra 或感應卡；市中心好多景點行到", tip:"建築遊船同博物館假日人多，建議預約；冬天注意防寒"},
+  kyoto:{best:"3 月底至 4 月初櫻花、11 月紅葉", go:"巴士同地鐵為主，熱門寺社盡量朝早去避開人流", tip:"景點分散，按區域（東山、嵐山、北區）分日行，少走回頭路"},
+  osaka:{best:"3–5 月、10–11 月", go:"地鐵網絡好密；可以用 ICOCA 交通卡", tip:"道頓堀、新世界夜晚最熱鬧；可以順遊京都、奈良"},
+  seoul:{best:"4–5 月、9–10 月", go:"用 T-money 交通卡搭地鐵，出口編號睇清楚", tip:"景福宮等宮殿有穿韓服免費入場優惠；冬天好凍"},
+  nyc:{best:"4–6 月、9–11 月", go:"地鐵可以直接用感應式付款；多行路", tip:"人氣景點同百老匯建議預早訂；注意扒手同路面安全"},
+  paris:{best:"4–6 月、9–10 月", go:"地鐵 + 步行就夠，市中心好多景點行到", tip:"羅浮宮、鐵塔建議預約時段；熱門景點留意扒手"},
+  london:{best:"5–9 月", go:"Oyster 卡或感應式信用卡搭地鐵同巴士", tip:"好多博物館免費入場，但特展要買票；天氣多變，帶把遮"}
+};
+function exGuideHtml(key){
+  const g = CITY_GUIDE[key]; if(!g) return "";
+  const pool = builtinPool(key).filter(x=>!x.far).slice(0,5), food = builtinFood(key).slice(0,3);
+  return `<div class="card guide-card">
+    <div class="gd-row"><b>📅 最佳時間</b><span>${g.best}</span></div>
+    <div class="gd-row"><b>🚇 交通</b><span>${g.go}</span></div>
+    <div class="gd-row"><b>💡 小提醒</b><span>${g.tip}</span></div>
+    <div class="gd-h">必去 Top ${pool.length}</div>
+    ${pool.map((x,i)=>`<div class="gd-spot">${thumbOfSpot(x,"sm")}<div><b>${i+1}. ${esc(x.name)}</b><div class="muted" style="font-size:11.5px;">${esc(x.hint||"")}</div></div></div>`).join("")}
+    <div class="gd-h">必食推介</div>
+    <div class="muted" style="font-size:12.5px;line-height:1.7;">${food.map(f=>"🍽 "+esc(f.name)).join("　")}</div>
+    <p class="muted" style="font-size:11px;margin:10px 0 0;">攻略係一般參考，交通同票價出發前請再確認。</p>
+  </div>`;
+}
+function exSearchAll(q){
+  q = q.trim().toLowerCase(); if(!q) return [];
+  const out = [];
+  exCities().forEach(({key,d})=>{
+    const city = (d.name+" "+(d.sub||"")).toLowerCase();
+    builtinPool(key).forEach(x=>{
+      const hay = (x.name+" "+(x.es||"")+" "+(x.hint||"")+" "+(x.addr||"")+" "+(x.th||[]).map(t=>THEMES[t]?THEMES[t].l:"").join(" ")+" "+city).toLowerCase();
+      if(hay.includes(q)) out.push({kind:"s", key, d, x});
+    });
+    builtinFood(key).forEach(f=>{
+      const hay = (f.name+" "+(f.es||"")+" "+(f.note||"")+" "+(f.addr||"")+" 餐廳 美食 "+(MEAL_LABEL[f.meal]||"")+" "+city).toLowerCase();
+      if(hay.includes(q)) out.push({kind:"f", key, d, x:f});
+    });
+  });
+  return out;
+}
+function exResultsHtml(q){
+  const r = exSearchAll(q);
+  if(!exCities().length) return "";
+  if(!r.length) return `<div class="stop-empty" style="margin:10px 0;">內置資料搵唔到「${esc(q)}」<br><span class="muted" style="font-size:12px;">換個關鍵字試下，或者喺旅程入面撳「＋」用地圖搜尋任何地方</span>${state.activeTripId?`<br><button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="setState({screen:'plan',addMenu:true})">🌐 去地圖搜尋</button>`:""}</div>`;
+  const shown = r.slice(0,40);
+  return `<div class="muted" style="font-size:12px;margin:4px 2px 8px;">搵到 ${r.length} 個結果${r.length>shown.length?"（顯示頭 40 個）":""}</div>` +
+    shown.map(o=>`<div class="muted" style="font-size:11px;margin:6px 2px -4px;">${o.d.em} ${esc(o.d.name)}</div>` + (o.kind==="s" ? EX_CARDS.spotCard(o.x,o.key) : EX_CARDS.foodCard(o.x,o.key))).join("");
+}
+function exSearch(v){
+  state.exQ = v;
+  const res = document.getElementById("ex-res"), main = document.getElementById("ex-main"); if(!res||!main) return;
+  clearTimeout(exSearch.t);
+  exSearch.t = setTimeout(()=>{
+    if(v.trim()){ res.innerHTML = exResultsHtml(v); res.style.display = ""; main.style.display = "none"; }
+    else { res.style.display = "none"; main.style.display = ""; }
+    paintThumbs();
+  }, 150);
 }
 
 /* ===================== 即時路線（內置地圖，唔跳出App） ===================== */
@@ -5091,7 +5261,7 @@ function render(){
   const app = document.getElementById("app");
   const saved = {};
   app.querySelectorAll("[data-keepscroll]").forEach(el=>{ saved[el.getAttribute("data-keepscroll")] = el.scrollTop; });
-  if(!state.activeTripId && ["plan","guide","explore"].includes(state.screen)) state.screen = "home";
+  if(!state.activeTripId && ["plan","guide"].includes(state.screen)) state.screen = "home";
   const sameScreen = lastScreen===state.screen;
   let html = "";
   switch(state.screen){
@@ -5103,7 +5273,7 @@ function render(){
     case "settings": html = renderSettingsScreen(); break;
     default: html = renderMapScreen();
   }
-  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
+  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
     + renderDirectionsModal() + renderTaxiCard() + renderDocViewer() + renderConfirmModal();
   document.body.setAttribute("data-theme", state.theme);
   app.querySelectorAll("[data-keepscroll]").forEach(el=>{
