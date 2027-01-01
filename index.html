@@ -4829,6 +4829,39 @@ function checkInItem(id){
   setState({planDays:[...state.planDays], detailModal:null});
   toast(msg);
 }
+/* ----- 編輯到達時間（唔記得打卡／打錯時間） ----- */
+function hhmm(min){ min = Math.max(0, Math.min(1439, Math.round(min))); return String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"); }
+function openTimeEdit(id){
+  const raw = findItem(id); if(!raw) return;
+  state.timeEdit = { id, val: hhmm(raw.doneAt!=null ? raw.doneAt : clockNow().min) };
+  render();
+}
+function closeTimeEdit(){ state.timeEdit = null; render(); }
+function saveTimeEdit(){
+  const te = state.timeEdit; if(!te) return;
+  const inp = document.getElementById("te-time"); const v = inp ? inp.value : te.val;
+  const m = toMin(v); if(m==null || isNaN(m)){ toast("請揀返個時間"); return; }
+  const di = dayIndexOfItem(te.id); if(di<0) return;
+  const day = state.planDays[di], idx = day.items.findIndex(x=>x.id===te.id), raw = day.items[idx];
+  const prevLoc = hasLoc(raw) ? raw : prevLocFor(di, idx);
+  raw.done = true; raw.skipped = false; raw.doneAt = m; raw.notified = true;
+  scheduleDay(di, {idx:idx+1, t:m + durOf(raw), prev:prevLoc});
+  state.timeEdit = null;
+  setState({planDays:[...state.planDays]});
+  toast("已更新到達時間 "+fmtClock(m)+"，後面行程已重新排");
+}
+function renderTimeEdit(){
+  const te = state.timeEdit; if(!te) return "";
+  const raw = findItem(te.id); if(!raw) return "";
+  return sheet("timeedit", `
+    <h3 style="margin:0 0 4px;">🕐 編輯到達時間</h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:12px;">${esc(raw.title||"")}：你幾點到？唔記得打卡都可以補返。</div>
+    <input id="te-time" type="time" value="${te.val}" style="width:100%;font-size:26px;font-weight:800;text-align:center;padding:12px;border-radius:14px;border:1.5px solid var(--border,#ddd);background:transparent;color:inherit;">
+    <div class="two" style="margin-top:14px;">
+      <button class="btn btn-ghost" onclick="closeTimeEdit()">取消</button>
+      <button class="btn btn-primary" onclick="saveTimeEdit()">儲存時間</button>
+    </div>`, "closeTimeEdit()", 60, 70);
+}
 function skipItem(id){
   const di = dayIndexOfItem(id); if(di<0) return;
   const day = state.planDays[di], idx = day.items.findIndex(x=>x.id===id), raw = day.items[idx];
@@ -5073,6 +5106,7 @@ function renderGuideToday(){
         <button class="btn btn-outline btn-sm" ${hasLoc(nx.it)?"":"disabled"} onclick="openDirectionsToItem('${nx.raw.id}')">📍 睇路線</button>
         <button class="btn btn-teal btn-sm" onclick="openTaxi('${nx.raw.id}')">🚕 地址卡</button>
       </div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="openTimeEdit('${nx.raw.id}')">🕐 我已經到咗／補返到達時間</button>
     </div>`;
 
   const list = day.items.map((raw, idx)=>{
@@ -5084,7 +5118,7 @@ function renderGuideToday(){
       <div class="tl-dot t-${it.type}">${raw.done?(raw.skipped?"⏭":"✅"):typeIcon(it)}</div>
       <div style="flex:1;min-width:0;"><div class="row-label" style="word-break:break-word;${raw.done?'opacity:.6;':''}">${esc(it.title)}${isNext?'<span class="badge ok">下一站</span>':''}${raw.conflict&&!raw.done?'<span class="badge warn">⚠️ 可能遲到</span>':''}</div>
         <div class="row-sub">${TYPE_LABEL[it.type]}${it.budgetMXN?" · "+moneyBoth(it.budgetMXN):""}</div></div>
-      ${raw.done ? `<button class="mini-btn" onclick="event.stopPropagation();undoCheckIn('${raw.id}')">↩</button>` : ""}
+      ${raw.done ? `${!raw.skipped ? `<button class="mini-btn" title="編輯時間" onclick="event.stopPropagation();openTimeEdit('${raw.id}')">✏️</button>` : ""}<button class="mini-btn" onclick="event.stopPropagation();undoCheckIn('${raw.id}')">↩</button>` : ""}
     </div>`;
   }).join("");
 
@@ -5737,7 +5771,7 @@ function render(){
     case "settings": html = renderSettingsScreen(); break;
     default: html = renderMapScreen();
   }
-  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
+  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderTimeEdit() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
     + renderDirectionsModal() + renderTaxiCard() + renderDocViewer() + renderConfirmModal();
   document.body.setAttribute("data-theme", state.theme);
   app.querySelectorAll("[data-keepscroll]").forEach(el=>{
