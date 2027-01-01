@@ -647,6 +647,22 @@
 
   .stage-map .leaflet-tile-pane{ filter:saturate(.8) brightness(1.05) contrast(.96); }
 
+  /* ===== 新增行程：選擇方式 + 推薦景點 ===== */
+  .wz-sum{ background:var(--card); border-radius:20px; padding:14px 16px; margin:0 0 12px; font-size:13.5px; line-height:1.6; box-shadow:0 8px 22px rgba(86,60,180,.1); }
+  .wz-choice{ display:flex; align-items:center; gap:14px; background:var(--card); border-radius:24px; padding:18px; margin-bottom:12px; box-shadow:0 10px 26px rgba(86,60,180,.14); cursor:pointer; transition:transform .15s; }
+  .wz-choice:active{ transform:scale(.98); }
+  .wz-choice .wc-ic{ font-size:32px; width:56px; height:56px; border-radius:18px; background:var(--g-primary); display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+  .wz-choice .wc-t{ flex:1; min-width:0; } .wz-choice .wc-t b{ display:block; font-size:16px; } .wz-choice .wc-t span{ display:block; font-size:12.5px; opacity:.7; margin-top:3px; line-height:1.5; }
+  .wz-choice i{ font-style:normal; font-size:24px; opacity:.4; }
+  .wz-themes{ margin:0 0 6px; }
+  .sp-list{ display:flex; flex-direction:column; gap:10px; padding-bottom:84px; }
+  .sp-pick{ display:flex; gap:12px; background:var(--card); border-radius:20px; padding:13px 14px; border:2px solid transparent; box-shadow:0 6px 18px rgba(86,60,180,.1); cursor:pointer; transition:border-color .15s, transform .12s; }
+  .sp-pick:active{ transform:scale(.985); } .sp-pick.on{ border-color:#7C5CFF; background:rgba(124,92,255,.07); }
+  .sp-ck{ flex:0 0 auto; width:26px; height:26px; border-radius:50%; border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#fff; margin-top:2px; }
+  .sp-pick.on .sp-ck{ background:var(--g-primary); border-color:transparent; }
+  .sp-body{ min-width:0; flex:1; } .sp-body b{ font-size:14.5px; } .sp-meta{ font-size:12px; opacity:.75; margin-top:3px; } .sp-hint{ font-size:12px; opacity:.6; margin-top:3px; line-height:1.5; }
+  .sp-far{ font-style:normal; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:100px; background:rgba(255,154,60,.18); color:#D9731A; vertical-align:middle; }
+
 </style>
 </head>
 <body data-theme="light">
@@ -660,11 +676,11 @@ let CDMX_CENTER = [19.42, -99.15];
 
 // 匯率（約數，可以喺「設定」改）— 所有墨西哥價錢都會同時顯示 CAD 同 MXN
 let MXN_PER_CAD = 12;
-const RATES = {JPY:110, USD:0.73};   // 1 CAD ≈ ? 外幣（約數）
+const RATES = {JPY:110, USD:0.73, KRW:1000, EUR:0.63, GBP:0.55};   // 1 CAD ≈ ? 外幣（約數）
 function curLabel(){ return TRIP.isMexico ? "MXN" : (TRIP.cur||"CAD"); }
 function perCad(){ const c = curLabel(); return c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : (RATES[c]||0)); }
 function cadOf(x){ const r = perCad(); return r ? Math.round((+x||0)/r) : 0; }
-function curSym(){ const c = curLabel(); return c==="JPY" ? "¥" : "$"; }
+function curSym(){ const c = curLabel(); return ({JPY:"¥",KRW:"₩",EUR:"€",GBP:"£"})[c] || "$"; }
 function moneyBoth(x){ const c = curLabel(), n = Math.round(+x||0); if(c==="CAD") return `$${n} CAD`; if(!perCad()) return `${c} ${n}`; return `約 $${cadOf(n)} CAD／${curSym()}${n} ${c}`; }
 function costLine(s){ return !s.costMXN ? "免費" : moneyBoth(s.costMXN); }
 
@@ -2438,6 +2454,7 @@ function renderZoneCard(){
 const POPULAR_DEST = [
   {name:"墨西哥城", sub:"墨西哥", lat:19.4326, lng:-99.1332, tz:"America/Mexico_City", em:"🇲🇽"},
   {name:"芝加哥", sub:"美國", lat:41.8781, lng:-87.6298, tz:"America/Chicago", em:"🇺🇸"},
+  {name:"京都", sub:"日本", lat:35.0116, lng:135.7681, tz:"Asia/Tokyo", em:"🇯🇵"},
   {name:"東京", sub:"日本", lat:35.6762, lng:139.6503, tz:"Asia/Tokyo", em:"🇯🇵"},
   {name:"大阪", sub:"日本", lat:34.6937, lng:135.5023, tz:"Asia/Tokyo", em:"🇯🇵"},
   {name:"首爾", sub:"南韓", lat:37.5665, lng:126.9780, tz:"Asia/Seoul", em:"🇰🇷"},
@@ -2554,7 +2571,7 @@ function renderWizard(){
   return `<div class="wz-list">${cards}</div>
     ${d ? `<div class="wz-bar"><button class="btn btn-primary" onclick="wizStart()">✨ 開始規劃 ${esc(d.name)}</button></div>` : ""}`;
 }
-function wizStart(){
+function wizStartOld(){
   const w = state.wiz, d = w.dest;
   if(!d) return;
   if(!w.start || !w.end || w.end < w.start){ toast("請揀返正確嘅日期"); wizOpen("when"); return; }
@@ -2580,6 +2597,7 @@ function goHome(){ setState({screen:"home", wiz:null, mapSel:null}); }
 function renderHomeScreen(){
   const w = state.wiz;
   if(!w) return renderTripList();
+  if(w.step) return renderWizStep();
   const hr = new Date().getHours(), hi = hr<6?"夜深喇":hr<12?"早晨":hr<18?"午安":"晚上好";
   return `
   <div class="screen home" data-keepscroll="screen">
@@ -3251,7 +3269,7 @@ function builtinKey(d){
   if(haversineKm({lat:d.lat,lng:d.lng},{lat:19.42,lng:-99.15}) < 120) return "mex";
   if(haversineKm({lat:d.lat,lng:d.lng},{lat:35.68,lng:139.70}) < 60) return "tokyo";
   if(haversineKm({lat:d.lat,lng:d.lng},{lat:41.88,lng:-87.63}) < 60) return "chi";
-  return null;
+  return (typeof cityKeyOf==="function") ? cityKeyOf(d) : null;
 }
 
 const PK_NIGHTS = [2,3,4,5,6];
@@ -3302,11 +3320,13 @@ function setGuideFind(){ setState({guideTab:"find"}); ensurePool(); }
 
 /* ----- 景點資料 ----- */
 function builtinPool(key){
+  if(typeof CITIES!=="undefined" && CITIES[key]) return cityPool(key);
   if(key==="chi") return CHICAGO_SPOTS.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""}));
   if(key==="tokyo") return TOKYO_SPOTS.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""}));
   return CDMX_SPOTS.map((s,i)=>({id:s.id, name:s.name, es:s.es, lat:s.lat, lng:s.lng, addr:s.addr, dur:s.dur, cost:s.costMXN||0, hint:s.note||"", rank:i, far:FAR_SPOTS.includes(s.id), ticket:!!s.ticket, tag:s.tag, th:MEX_TH[s.id]||[]}));
 }
 function builtinFood(key){
+  if(typeof CITIES!=="undefined" && CITIES[key]) return cityFood(key);
   if(key==="chi") return CHICAGO_FOOD.map(x=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], meal:x[5], costMXN:x[6], note:x[7], addr:x[8]}));
   if(key==="tokyo") return TOKYO_FOOD.map(x=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], meal:x[5], costMXN:x[6], note:x[7], addr:x[8]}));
   return CDMX_FOOD;
@@ -3370,10 +3390,10 @@ function clusterPts(pts, k){
   return groups.filter(g=>g.length);
 }
 function centroid(g){ return {lat:g.reduce((a,p)=>a+p.lat,0)/g.length, lng:g.reduce((a,p)=>a+p.lng,0)/g.length}; }
-function generatePlan(pool, nDays, perDay, bkey){
+function generatePlan(pool, nDays, perDay, bkey, opts){
   const mex = !!bkey, food = bkey ? builtinFood(bkey) : [];
   const days = Array.from({length:nDays}, ()=>[]);
-  const far = bkey ? pool.filter(p=>p.far).sort((a,b)=>a.rank-b.rank).slice(0, DEST_DATA[bkey].farN(nDays)) : [];
+  const far = bkey ? pool.filter(p=>p.far).sort((a,b)=>a.rank-b.rank).slice(0, (opts&&opts.forceFar) ? Math.max(0,Math.min(nDays-1, pool.filter(p=>p.far).length)) : DEST_DATA[bkey].farN(nDays)) : [];
   const near = pool.filter(p=>!p.far).sort((a,b)=>a.rank-b.rank);
   const nearDays = nDays - far.length;
   const pick = near.slice(0, Math.max(1, nearDays*perDay));
@@ -3433,7 +3453,7 @@ function pkText(nights, paceKey){
 function fmtAmtRaw(n){
   const d = pk().dest, k = builtinKey(d); if(!k) return "未估算";
   const c = DEST_DATA[k].cur, r = c==="MXN" ? MXN_PER_CAD : RATES[c];
-  return `約 $${Math.round(n/r)} CAD／${c==="JPY"?"¥":"$"}${Math.round(n)} ${c}`;
+  return `約 $${Math.round(n/r)} CAD／${(CUR_SYM[c]||"$")}${Math.round(n)} ${c}`;
 }
 
 /* ----- 搵地點 ----- */
@@ -3493,7 +3513,7 @@ function renderFindScreen(){
 function setPkSeason(k){ pk().season = k; render(); }
 function togglePkTheme(k){ const p = pk(); p.themes = p.themes.includes(k) ? p.themes.filter(x=>x!==k) : [...p.themes, k]; if(builtinKey(p.dest)){ render(); } else ensurePool(); }
 function openPkApply(k){
-  const p = pk(); setState({pkApply:{pace:k, start:seasonStartISO(p.season, p.dest.lat)}});
+  const p = pk(); setState({pkApply:{pace:k, start:p.start || seasonStartISO(p.season, p.dest.lat)}});
 }
 function closePkApply(){ setState({pkApply:null}); }
 function renderPkApply(){
@@ -3512,15 +3532,437 @@ function applyPackage(){
   const end = new Date(a.start+"T00:00:00Z"); end.setUTCDate(end.getUTCDate()+p.nights);
   const endISO = end.toISOString().slice(0,10), mex = isMexDest(d), bk = builtinKey(d);
   createTripFromWizard({ name:d.name+(p.themes.length?THEMES[p.themes[0]].l:"")+"之旅", dates:fmtTripDates(a.start,endISO), note:"", startISO:a.start, endISO, tz:d.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,
-    dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:mex, adults:TRIP.adults||2, kids:0, interests:[...p.themes], pace:a.pace, budgetCAD:0, people:undefined, expenses:[], cur: bk ? DEST_DATA[bk].cur : "CAD" });
+    dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:mex, adults:p.adults||TRIP.adults||2, kids:p.kids||0, interests:[...p.themes], pace:a.pace, budgetCAD:0, people:undefined, expenses:[], cur: bk ? DEST_DATA[bk].cur : "CAD" });
   state.stays = [defaultStay()];
   const plan = planFor(p.nights, a.pace);
   const days = dayMeta().map(([iso,label],i)=>({dateISO:iso, date:label, items:plan[i]||[], anchorEnd:null}));
   state.stays.forEach(s=>syncStayItems(days, s)); state.planDays = days; scheduleAll();
   days.forEach((_,i)=>{ try{ optimizeDayOrder(i); }catch(e){} scheduleDay(i); });
   state.mapSel = null; state.zonePrev = null;
-  setState({pkApply:null, screen:"plan", planViewMode:"map", activeDay:0, trips:state.trips, planDays:[...days], stays:[...state.stays], clock:{mode:"demo", demoISO:demoDayISO()+"T08:00"}});
+  state.pk = null; setState({pkApply:null, wiz:null, screen:"plan", planViewMode:"map", activeDay:0, trips:state.trips, planDays:[...days], stays:[...state.stays], clock:{mode:"demo", demoISO:demoDayISO()+"T08:00"}});
   toast("已用套餐建立旅程，每一項都可以自己改");
+}
+
+/* ===================== 更多內置城市（人手整理；價錢同開放時間係約數，出發前請以官方資料為準）===================== */
+/* 景點格式：id, 名, 當地／英文名, lat, lng, 類型th, 費用(當地貨幣), 分鐘, 要票, 備註, 地址, 季節se, 遠 */
+const CITIES = {
+ kyoto:{ name:"京都", cur:"JPY", center:[35.0116,135.7681], r:22, taxi:[500,420], transit:km=>km<3?210:km<7?230:km<12?260:320, farN:n=>n>=7?3:n>=5?2:n>=4?1:0,
+  spots:[
+   ["ky_kiyomizu","清水寺","清水寺",34.9949,135.7850,["history","foliage"],500,90,0,"世界遺產木舞台，櫻花同紅葉季最靚；入場約 ¥500（約數）","京都府京都市東山区清水1-294"],
+   ["ky_fushimi","伏見稻荷大社","伏見稲荷大社",34.9671,135.7727,["history","nature"],0,120,0,"千本鳥居，全日開放，早上或黃昏人少","京都府京都市伏見区深草藪之内町68"],
+   ["ky_kinkaku","金閣寺","金閣寺",35.0394,135.7292,["history","foliage"],500,60,0,"金箔舍利殿同鏡湖池，入場約 ¥500","京都府京都市北区金閣寺町1"],
+   ["ky_bamboo","嵐山竹林小徑","嵐山 竹林の小径",35.0170,135.6713,["nature"],0,75,0,"早上人少先好影相，約 400 米步道","京都府京都市右京区嵯峨小倉山"],
+   ["ky_tenryuji","天龍寺","天龍寺",35.0157,135.6738,["history","nature","foliage"],500,60,0,"世界遺產庭園，竹林入口就喺隔籬（約數）","京都府京都市右京区嵯峨天龍寺芒ノ馬場町68"],
+   ["ky_togetsu","渡月橋","渡月橋",35.0094,135.6779,["nature"],0,30,0,"嵐山地標，春櫻秋楓都好靚","京都府京都市右京区嵯峨天龍寺芒ノ馬場町",["spring","autumn"]],
+   ["ky_nijo","二條城","二条城",35.0142,135.7481,["history"],1300,90,0,"德川幕府城堡，鶯聲地板（約數）","京都府京都市中京区二条通堀川西入二条城町541"],
+   ["ky_gion","祇園 花見小路","祇園 花見小路",35.0037,135.7756,["history","food"],0,75,0,"傳統町屋街，黃昏有機會見到藝伎","京都府京都市東山区祇園町南側"],
+   ["ky_nishiki","錦市場","錦市場",35.0050,135.7649,["food","shop"],0,75,0,"京都廚房，邊行邊食小食","京都府京都市中京区錦小路通"],
+   ["ky_gosho","京都御所","京都御所",35.0253,135.7621,["history","nature"],0,60,0,"舊皇居，京都御苑免費入（參觀建築物要預約或按開放日）","京都府京都市上京区京都御苑3"],
+   ["ky_ginkaku","銀閣寺","銀閣寺",35.0270,135.7982,["history","nature"],500,60,0,"苔庭同沙庭，哲學之道起點（約數）","京都府京都市左京区銀閣寺町2"],
+   ["ky_philos","哲學之道","哲学の道",35.0235,135.7951,["nature"],0,45,0,"沿水渠步道，春天櫻花隧道，秋天紅葉","京都府京都市左京区鹿ヶ谷法然院町",["spring","autumn"]],
+   ["ky_nanzenji","南禪寺","南禅寺",35.0114,135.7940,["history","foliage"],600,60,0,"水路閣紅磚拱橋，紅葉名所（三門約 ¥600）","京都府京都市左京区南禅寺福地町"],
+   ["ky_heian","平安神宮","平安神宮",35.0160,135.7823,["history"],0,45,0,"朱紅大鳥居，神苑要另收費","京都府京都市左京区岡崎西天王町97"],
+   ["ky_sanju","三十三間堂","三十三間堂",34.9877,135.7721,["history"],600,45,0,"1001 尊千手觀音像（約數）","京都府京都市東山区三十三間堂廻り657"],
+   ["ky_tofuku","東福寺","東福寺",34.9764,135.7735,["foliage","history"],600,60,0,"通天橋紅葉日本數一數二，十一月尾最多人","京都府京都市東山区本町15-778",["autumn"]],
+   ["ky_tower","京都塔","京都タワー",34.9875,135.7592,["family"],900,30,0,"京都站前展望台（約數）","京都府京都市下京区烏丸通七条下る"],
+   ["ky_station","京都站 大階段","京都駅 大階段",34.9858,135.7588,["shop","family"],0,60,0,"車站大樓有商場、拉麵小路同空中徑路","京都府京都市下京区烏丸通塩小路下る"],
+   ["ky_ponto","先斗町","先斗町",35.0055,135.7708,["food"],0,60,0,"鴨川旁窄巷，居酒屋同料理店林立","京都府京都市中京区先斗町通"],
+   ["ky_ninen","二年坂．三年坂","二年坂・三年坂",34.9990,135.7806,["history","shop"],0,60,0,"清水寺往祇園嘅石板路，手信店同茶屋","京都府京都市東山区清水"],
+   ["ky_toji","東寺","東寺",34.9805,135.7476,["history"],500,60,0,"日本最高五重塔，每月 21 日有弘法市集（約數）","京都府京都市南区九条町1"],
+   ["ky_kamo","鴨川河畔","鴨川",35.0085,135.7700,["nature"],0,45,0,"黃昏河邊坐低，夏天有納涼床","京都府京都市中京区鴨川"],
+   ["ky_ryoan","龍安寺石庭","龍安寺",35.0345,135.7185,["history"],600,45,0,"枯山水石庭，十五塊石只睇到十四塊（約數）","京都府京都市右京区龍安寺御陵ノ下町13"],
+   ["ky_monkey","嵐山猴子公園","嵐山モンキーパークいわたやま",35.0094,135.6771,["family","nature"],600,60,0,"上山約 15 分鐘，可以餵猴仔，睇京都全景（約數）","京都府京都市西京区嵐山中尾下町61"],
+   ["ky_ohara","大原 三千院","大原 三千院",35.1183,135.8336,["nature","foliage","history"],700,150,0,"山中古寺苔庭，紅葉季特別靚；巴士約 1 小時","京都府京都市左京区大原来迎院町540",["autumn","spring"]],
+   ["ky_railway","京都鐵道博物館","京都鉄道博物館",34.9877,135.7436,["family"],1500,90,1,"蒸氣火車同模型（約數）","京都府京都市下京区観喜寺町"],
+   ["ky_nara","奈良公園 東大寺","奈良公園 東大寺",34.6851,135.8430,["history","nature","family"],600,300,0,"JR 約 45 分鐘，餵鹿同大佛殿（東大寺約 ¥600）","奈良県奈良市雑司町406-1",null,1],
+   ["ky_uji","宇治 平等院","宇治 平等院",34.8890,135.8077,["history","food"],700,240,0,"十円硬幣上嘅鳳凰堂，宇治抹茶名物（約數）","京都府宇治市宇治蓮華116",null,1],
+   ["ky_himeji","姬路城","姫路城",34.8394,134.6939,["history"],1000,420,1,"新幹線約 1 小時嘅世界遺產白鷺城（約數）","兵庫県姫路市本町68",null,1]
+  ],
+  food:[
+   ["ky_arabica","% Arabica 東山","% Arabica Kyoto Higashiyama",34.9983,135.7803,"breakfast",700,"清水寺附近嘅人氣咖啡店，早去人少","京都府京都市東山区星野町87-5"],
+   ["ky_smart","Smart Coffee 京都","スマート珈琲店",35.0063,135.7678,"breakfast",1300,"老牌喫茶店，熱香餅同炸雞三文治","京都府京都市中京区寺町通三条上る天性寺前町537"],
+   ["ky_ramen","京都拉麵小路","京都拉麺小路",34.9858,135.7588,"lunch",1100,"京都站 10 樓，九間拉麵名店","京都府京都市下京区烏丸通塩小路下る"],
+   ["ky_yudofu","南禪寺 順正 湯豆腐","南禅寺 順正",35.0118,135.7940,"lunch",3500,"湯豆腐名物，日式庭園環境（約數）","京都府京都市左京区南禅寺福地町60"],
+   ["ky_tsujiri","祇園辻利 抹茶","祇園辻利 本店",35.0039,135.7753,"lunch",1600,"抹茶聖代同茶蕎麵","京都府京都市東山区祇園町南側573-3"],
+   ["ky_omen","Omen 烏冬 銀閣寺","おめん 銀閣寺本店",35.0253,135.7955,"lunch",1500,"沾汁烏冬配時令蔬菜，逛銀閣寺前後食","京都府京都市左京区浄土寺石橋町74"],
+   ["ky_katsu","京都勝牛 先斗町","京都勝牛 先斗町店",35.0052,135.7705,"dinner",2500,"炸牛扒配三款醬汁，要排隊","京都府京都市中京区先斗町通四条上る"],
+   ["ky_izuju","祇園 いづう 鯖魚壽司","いづう",35.0037,135.7747,"dinner",3500,"京都鯖魚壽司老店（約數）","京都府京都市東山区祇園町北側292-1"],
+   ["ky_pontodin","先斗町 居酒屋晚餐","先斗町 居酒屋",35.0055,135.7708,"dinner",5000,"鴨川旁居酒屋，夏天有川床（約數，建議預約）","京都府京都市中京区先斗町通"],
+   ["ky_kaiseki","京都懷石 午餐","京懐石",35.0035,135.7740,"dinner",8000,"想試京都料理可以訂懷石（約數，要預約）","京都府京都市東山区祇園町"]
+  ]},
+ osaka:{ name:"大阪", cur:"JPY", center:[34.6937,135.5023], r:22, taxi:[500,430], transit:km=>km<3?180:km<7?240:km<12?290:380, farN:n=>n>=7?3:n>=5?2:n>=4?1:0,
+  spots:[
+   ["os_castle","大阪城","大阪城",34.6873,135.5262,["history","family"],600,120,0,"天守閣入場約 ¥600；春天城公園賞櫻（約數）","大阪府大阪市中央区大阪城1-1"],
+   ["os_doton","道頓堀","道頓堀",34.6687,135.5013,["food","shop"],0,90,0,"格力高跑步人看板同章魚燒，夜晚最旺","大阪府大阪市中央区道頓堀"],
+   ["os_tsuten","新世界 通天閣","新世界 通天閣",34.6525,135.5063,["family","food"],1000,90,0,"復古街道同串炸，通天閣展望台約 ¥1,000","大阪府大阪市浪速区恵美須東1-18-6"],
+   ["os_kuromon","黑門市場","黒門市場",34.6622,135.5063,["food"],0,75,0,"大阪廚房，海鮮燒同和牛串","大阪府大阪市中央区日本橋2丁目"],
+   ["os_umeda","梅田藍天大廈 空中庭園","梅田スカイビル 空中庭園展望台",34.7053,135.4907,["family"],1500,60,1,"360 度空中展望台，黃昏最靚（約數）","大阪府大阪市北区大淀中1-1-88"],
+   ["os_usj","日本環球影城","ユニバーサル・スタジオ・ジャパン",34.6654,135.4323,["family"],9000,480,1,"超級任天堂世界、哈利波特；建議預先網上買票同快速通關（約數）","大阪府大阪市此花区桜島2-1-33"],
+   ["os_kaiyukan","海遊館","海遊館",34.6545,135.4289,["family","nature"],2700,150,0,"世界最大級水族館，鯨鯊（約數）","大阪府大阪市港区海岸通1-1-10"],
+   ["os_shinsai","心齋橋筋商店街","心斎橋筋商店街",34.6750,135.5010,["shop"],0,90,0,"有蓋購物街，藥妝同服飾","大阪府大阪市中央区心斎橋筋"],
+   ["os_america","美國村","アメリカ村",34.6726,135.4980,["shop"],0,60,0,"年輕潮流小店同街頭文化","大阪府大阪市中央区西心斎橋"],
+   ["os_hozenji","法善寺橫丁","法善寺横丁",34.6679,135.5028,["history","food"],0,30,0,"石板路小巷，苔藓不動明王","大阪府大阪市中央区難波1-2-16"],
+   ["os_sumi","住吉大社","住吉大社",34.6119,135.4930,["history"],0,60,0,"日本最古老神社之一，拱橋反橋","大阪府大阪市住吉区住吉2-9-89"],
+   ["os_zoo","天王寺動物園","天王寺動物園",34.6513,135.5076,["family"],500,120,0,"市中心動物園（約數）","大阪府大阪市天王寺区茶臼山町1-108"],
+   ["os_harukas","阿倍野 Harukas 300","あべのハルカス300",34.6453,135.5135,["family"],2000,60,1,"日本最高大樓展望台（約數）","大阪府大阪市阿倍野区阿倍野筋1-1-43"],
+   ["os_nakano","中之島公園","中之島公園",34.6931,135.5110,["nature"],0,45,0,"河中島公園，玫瑰園春秋盛開","大阪府大阪市北区中之島1",["spring","autumn"]],
+   ["os_history","大阪歷史博物館","大阪歴史博物館",34.6820,135.5196,["history"],600,75,0,"望到大阪城，有復原古街（約數）","大阪府大阪市中央区大手前4-1-32"],
+   ["os_denden","日本橋 電器街","日本橋 でんでんタウン",34.6598,135.5058,["shop"],0,60,0,"動漫、模型、遊戲機","大阪府大阪市浪速区日本橋"],
+   ["os_tenjin","天神橋筋商店街","天神橋筋商店街",34.7055,135.5150,["shop","food"],0,60,0,"日本最長商店街，平價小食同藥妝","大阪府大阪市北区天神橋"],
+   ["os_minoh","箕面公園 瀑布","箕面公園",34.8535,135.4703,["nature","foliage"],0,150,0,"紅葉瀑布，梅田出發約 30 分鐘；楓葉天婦羅名物","大阪府箕面市箕面公園",["autumn"]],
+   ["os_nara","奈良公園 東大寺","奈良公園 東大寺",34.6851,135.8430,["history","nature","family"],600,300,0,"近鐵約 40 分鐘，餵鹿同大佛（約數）","奈良県奈良市雑司町406-1",null,1],
+   ["os_kyoto","京都 一日遊","京都 清水寺．伏見稻荷",34.9949,135.7850,["history"],500,480,0,"JR 約 30 分鐘，一日遊清水寺同伏見稻荷","京都府京都市東山区清水1-294",null,1],
+   ["os_kobe","神戶 北野異人館","神戸 北野異人館街",34.7006,135.1937,["history","food","shop"],1000,360,0,"JR 約 30 分鐘，異人館、中華街同神戶牛","兵庫県神戸市中央区北野町",null,1],
+   ["os_himeji","姬路城","姫路城",34.8394,134.6939,["history"],1000,420,1,"新幹線約 1 小時嘅世界遺產（約數）","兵庫県姫路市本町68",null,1]
+  ],
+  food:[
+   ["os_komeda","Komeda 珈琲 道頓堀","コメダ珈琲店 道頓堀",34.6691,135.5020,"breakfast",800,"名古屋式早餐，叫咖啡送烤多士同雞蛋","大阪府大阪市中央区道頓堀"],
+   ["os_kuromonb","黑門市場 早餐","黒門市場 朝ごはん",34.6622,135.5063,"breakfast",1500,"海鮮串燒同玉子燒，10 點前較平靜","大阪府大阪市中央区日本橋2丁目"],
+   ["os_takowana","章魚燒 わなか 道頓堀","たこ焼 わなか",34.6686,135.5013,"lunch",800,"外脆內軟嘅章魚燒，大阪一定要試","大阪府大阪市中央区道頓堀"],
+   ["os_daruma","串炸 だるま 新世界","串かつ だるま",34.6524,135.5065,"lunch",2500,"串炸名店，記住醬汁唔好雙重蘸","大阪府大阪市浪速区恵美須東"],
+   ["os_mizuno","美津の 大阪燒","お好み焼 美津の",34.6688,135.5020,"lunch",2000,"百年老店，山芋燒名物（約數，要排隊）","大阪府大阪市中央区道頓堀1-4-15"],
+   ["os_ichiran","一蘭拉麵 道頓堀","一蘭 道頓堀店",34.6688,135.5019,"lunch",1100,"個人格仔位拉麵","大阪府大阪市中央区宗右衛門町"],
+   ["os_kani","蟹道樂 道頓堀","かに道楽 道頓堀本店",34.6688,135.5025,"dinner",6000,"巨型蟹看板，蟹全席（約數，人均高）","大阪府大阪市中央区道頓堀1-6-18"],
+   ["os_tsuruhashi","鶴橋 燒肉街","鶴橋 焼肉",34.6655,135.5313,"dinner",4000,"韓國城，燒肉店密集","大阪府大阪市生野区鶴橋"],
+   ["os_hozenjid","法善寺橫丁 居酒屋","法善寺横丁 居酒屋",34.6679,135.5028,"dinner",3500,"石板巷小店，氣氛好","大阪府大阪市中央区難波1-2"],
+   ["os_kitashin","北新地 串揚","北新地 串揚げ",34.6960,135.4990,"dinner",5000,"高級串揚同割烹區（約數）","大阪府大阪市北区堂島1"],
+   ["os_gyoza","王將 餃子","餃子の王将",34.6680,135.5005,"dinner",1500,"平價連鎖餃子，宵夜好去處","大阪府大阪市中央区難波"]
+  ]},
+ seoul:{ name:"首爾", cur:"KRW", center:[37.5665,126.9780], r:30, taxi:[4800,1100], transit:km=>km<10?1550:km<20?1750:2050, farN:n=>n>=7?3:n>=5?2:n>=4?1:0,
+  spots:[
+   ["sl_gyeongbok","景福宮","경복궁",37.5796,126.9770,["history"],3000,120,0,"朝鮮王朝正宮，穿韓服入場免費；守門將交接儀式（約數）","서울특별시 종로구 사직로 161"],
+   ["sl_bukchon","北村韓屋村","북촌한옥마을",37.5826,126.9832,["history"],0,90,0,"傳統韓屋群，住宅區請保持安靜","서울특별시 종로구 계동길"],
+   ["sl_changdeok","昌德宮 後苑","창덕궁",37.5794,126.9910,["history","nature","foliage"],3000,120,1,"世界遺產，後苑秋天特別靚（後苑要另外預約，約數）","서울특별시 종로구 율곡로 99"],
+   ["sl_insa","仁寺洞","인사동",37.5742,126.9857,["shop","history"],0,75,0,"傳統手信、茶館同畫廊","서울특별시 종로구 인사동길"],
+   ["sl_namsan","N 首爾塔","N서울타워",37.5512,126.9882,["family","nature"],21000,90,0,"南山纜車上去睇夜景（展望台約 ₩21,000）","서울특별시 용산구 남산공원길 105"],
+   ["sl_myeong","明洞","명동",37.5636,126.9850,["shop","food"],0,120,0,"美妝同街頭小食，晚上最旺","서울특별시 중구 명동길"],
+   ["sl_ddp","東大門設計廣場 DDP","동대문디자인플라자",37.5673,127.0095,["art","shop"],0,90,0,"札哈·哈迪德設計，周邊批發商場通宵營業","서울특별시 중구 을지로 281"],
+   ["sl_hongdae","弘大","홍대",37.5563,126.9236,["shop","food","art"],0,120,0,"年輕人街頭表演同潮流小店","서울특별시 마포구 와우산로"],
+   ["sl_lotte","樂天世界塔 Seoul Sky","롯데월드타워 서울스카이",37.5126,127.1025,["family"],29000,90,1,"123 層展望台，玻璃地板（約數）","서울특별시 송파구 올림픽로 300"],
+   ["sl_coex","COEX 星空圖書館","별마당 도서관",37.5107,127.0590,["shop","art"],0,60,0,"巨型書牆圖書館，免費","서울특별시 강남구 영동대로 513"],
+   ["sl_itaewon","梨泰院","이태원",37.5345,126.9946,["food","shop"],0,90,0,"多國餐廳同酒吧區","서울특별시 용산구 이태원로"],
+   ["sl_yeouido","汝矣島漢江公園","여의도 한강공원",37.5285,126.9342,["nature","family"],0,90,0,"春天櫻花大道，河邊叫炸雞外賣","서울특별시 영등포구 여의동로 330",["spring","summer","autumn"]],
+   ["sl_gwangjang","廣藏市場","광장시장",37.5700,126.9997,["food"],0,75,0,"綠豆煎餅、生牛肉、麻藥飯卷","서울특별시 종로구 창경궁로 88"],
+   ["sl_cheong","清溪川","청계천",37.5692,126.9785,["nature"],0,45,0,"市中心溪流步道，夜晚有燈飾","서울특별시 종로구 청계천로"],
+   ["sl_museum","國立中央博物館","국립중앙박물관",37.5239,126.9804,["history","art"],0,150,0,"免費入場，韓國歷史文物","서울특별시 용산구 서빙고로 137"],
+   ["sl_war","戰爭紀念館","전쟁기념관",37.5366,126.9775,["history"],0,120,0,"免費，了解韓戰歷史","서울특별시 용산구 이태원로 29"],
+   ["sl_ihwa","梨花壁畫村","이화벽화마을",37.5760,127.0070,["art"],0,60,0,"山坡壁畫同首爾城郭步道","서울특별시 종로구 이화장길"],
+   ["sl_forest","首爾林","서울숲",37.5443,127.0374,["nature","family"],0,75,0,"大型公園，有鹿園同野餐區","서울특별시 성동구 뚝섬로 273",["spring","summer","autumn"]],
+   ["sl_seongsu","聖水洞","성수동",37.5446,127.0557,["shop","food","art"],0,120,0,"工廠改建嘅咖啡店同潮流快閃店","서울특별시 성동구 성수이로"],
+   ["sl_bongeunsa","奉恩寺","봉은사",37.5148,127.0578,["history"],0,40,0,"江南高樓旁嘅千年古剎","서울특별시 강남구 봉은사로 531"],
+   ["sl_deoksu","德壽宮","덕수궁",37.5658,126.9751,["history"],1000,60,0,"西洋建築同宮殿並存，夜間開放（約數）","서울특별시 중구 세종대로 99"],
+   ["sl_yeonnam","延南洞","연남동",37.5620,126.9243,["food","shop"],0,90,0,"京義線林蔭道同小店咖啡","서울특별시 마포구 연남동"],
+   ["sl_banpo","盤浦大橋月光彩虹噴泉","반포 달빛무지개분수",37.5126,126.9961,["family"],0,40,0,"夜間噴泉表演，約 4–10 月","서울특별시 서초구 올림픽대로",["spring","summer","autumn"]],
+   ["sl_jogye","曹溪寺","조계사",37.5717,126.9833,["history"],0,30,0,"市中心佛寺，燈籠節最熱鬧","서울특별시 종로구 우정국로 55"],
+   ["sl_everland","愛寶樂園 Everland","에버랜드",37.2939,127.2020,["family"],56000,480,1,"韓國最大主題公園，要約 1.5 小時車程（約數）","경기도 용인시 처인구 포곡읍 에버랜드로 199",null,1],
+   ["sl_suwon","水原華城","수원화성",37.2870,127.0119,["history"],1000,300,0,"世界遺產城牆，地鐵約 1 小時（約數）","경기도 수원시 팔달구 정조로 825",null,1],
+   ["sl_nami","南怡島","남이섬",37.7912,127.5250,["nature","foliage"],16000,420,0,"《冬季戀歌》拍攝地，銀杏同楓葉大道（含船費約數）","강원특별자치도 춘천시 남이섬길 1",["autumn","spring","winter"],1]
+  ],
+  food:[
+   ["sl_isaac","Isaac Toast 明洞","이삭토스트",37.5622,126.9854,"breakfast",5000,"平價路邊早餐多士","서울특별시 중구 명동길"],
+   ["sl_onion","Café Onion 聖水","어니언 성수",37.5446,127.0573,"breakfast",9000,"舊工廠改建麵包咖啡店","서울특별시 성동구 아차산로9길 8"],
+   ["sl_tosok","土俗村蔘雞湯","토속촌 삼계탕",37.5779,126.9707,"lunch",19000,"景福宮旁人氣蔘雞湯，要排隊","서울특별시 종로구 자하문로5길 5"],
+   ["sl_kyoja","明洞餃子","명동교자",37.5625,126.9849,"lunch",13000,"刀切麵同大餃子，米芝蓮推介","서울특별시 중구 명동10길 29"],
+   ["sl_gwangjangf","廣藏市場 小食","광장시장 먹거리",37.5700,126.9997,"lunch",15000,"綠豆煎餅、辣炒年糕、生牛肉","서울특별시 종로구 창경궁로 88"],
+   ["sl_hadong","河東館 牛骨湯","하동관",37.5638,126.9829,"lunch",14000,"1939 年開業牛骨湯飯（約數）","서울특별시 중구 명동9길 12"],
+   ["sl_maple","Maple Tree House 烤肉","메이플트리하우스",37.5340,126.9950,"dinner",55000,"梨泰院烤肉，有英文菜單（約數）","서울특별시 용산구 이태원로 248"],
+   ["sl_jang","獎忠洞 豬腳街","장충동 족발골목",37.5587,127.0050,"dinner",35000,"韓式豬腳名物街","서울특별시 중구 장충단로"],
+   ["sl_chicken","弘大 炸雞啤酒","홍대 치맥",37.5580,126.9240,"dinner",25000,"炸雞配啤酒，弘大多間","서울특별시 마포구 와우산로"],
+   ["sl_pocha","鍾路 路邊帳篷酒館","종로 포장마차",37.5705,126.9890,"dinner",30000,"燒酒配海鮮煎餅同辣魚餅","서울특별시 종로구 종로"],
+   ["sl_bbq","烤五花肉 麻浦","마포 갈매기살",37.5438,126.9546,"dinner",35000,"麻浦烤肉街，本地人愛去（約數）","서울특별시 마포구 마포대로"]
+  ]},
+ nyc:{ name:"紐約", cur:"USD", center:[40.7300,-73.9900], r:35, taxi:[5,2.2], transit:km=>3, farN:n=>n>=7?2:n>=5?1:0,
+  spots:[
+   ["ny_liberty","自由女神像","Statue of Liberty",40.6892,-74.0445,["history","family"],25,210,1,"渡輪連島上參觀，要預先網上買票（約數）","Liberty Island, New York, NY 10004"],
+   ["ny_central","中央公園","Central Park",40.7829,-73.9654,["nature","family"],0,150,0,"四季都好行，秋天紅葉最靚","Central Park, New York, NY 10024"],
+   ["ny_empire","帝國大廈","Empire State Building",40.7484,-73.9857,["family"],46,75,1,"86 樓觀景台，黃昏前後最靚（約數）","20 W 34th St, New York, NY 10001"],
+   ["ny_rock","洛克菲勒中心 Top of the Rock","Top of the Rock",40.7593,-73.9794,["family"],45,60,1,"可以同時睇到帝國大廈（約數）","30 Rockefeller Plaza, New York, NY 10112"],
+   ["ny_met","大都會藝術博物館","The Met",40.7794,-73.9632,["art","history"],30,210,1,"世界最大博物館之一（約數）","1000 5th Ave, New York, NY 10028"],
+   ["ny_moma","現代藝術博物館 MoMA","MoMA",40.7614,-73.9776,["art"],30,120,1,"梵高《星夜》（約數）","11 W 53rd St, New York, NY 10019"],
+   ["ny_amnh","美國自然史博物館","American Museum of Natural History",40.7813,-73.9740,["family","history"],28,150,1,"《博物館驚魂夜》場景（約數）","200 Central Park West, New York, NY 10024"],
+   ["ny_times","時代廣場","Times Square",40.7580,-73.9855,["shop","family"],0,60,0,"夜晚霓虹最熱鬧","Times Square, New York, NY 10036"],
+   ["ny_bbridge","布魯克林大橋","Brooklyn Bridge",40.7061,-73.9969,["history","nature"],0,75,0,"步行過橋睇曼哈頓天際線，日落時最靚","Brooklyn Bridge, New York, NY 10038"],
+   ["ny_highline","高線公園","The High Line",40.7480,-74.0048,["nature"],0,75,0,"舊鐵路改建嘅空中花園","The High Line, New York, NY 10011"],
+   ["ny_911","911 紀念館","9/11 Memorial & Museum",40.7115,-74.0134,["history"],33,120,1,"紀念池免費，博物館約 US$33（約數）","180 Greenwich St, New York, NY 10007"],
+   ["ny_oneworld","One World Observatory","One World Observatory",40.7127,-74.0134,["family"],45,75,1,"西半球最高觀景台（約數）","285 Fulton St, New York, NY 10007"],
+   ["ny_grand","中央車站","Grand Central Terminal",40.7527,-73.9772,["history"],0,30,0,"星空天花，地下有美食廣場","89 E 42nd St, New York, NY 10017"],
+   ["ny_nypl","紐約公共圖書館","New York Public Library",40.7532,-73.9822,["history","art"],0,30,0,"獅子門口同 Rose 閱覽室，免費","476 5th Ave, New York, NY 10018"],
+   ["ny_stpat","聖派翠克大教堂","St. Patrick's Cathedral",40.7585,-73.9760,["history"],0,30,0,"五大道哥德式大教堂","5th Ave, New York, NY 10022"],
+   ["ny_fifth","第五大道","Fifth Avenue",40.7636,-73.9729,["shop"],0,90,0,"Tiffany、Apple、名牌旗艦店","5th Ave, New York, NY 10019"],
+   ["ny_soho","SoHo","SoHo",40.7233,-74.0030,["shop"],0,90,0,"鑄鐵建築同潮流店","Broadway, New York, NY 10012"],
+   ["ny_china","曼哈頓唐人街","Chinatown Manhattan",40.7158,-73.9970,["food","shop"],0,75,0,"點心、麵店同雜貨舖","Mott St, New York, NY 10013"],
+   ["ny_chelsea","Chelsea Market","Chelsea Market",40.7424,-74.0061,["food","shop"],0,75,0,"室內美食市場，近高線公園","75 9th Ave, New York, NY 10011"],
+   ["ny_williams","威廉斯堡","Williamsburg",40.7081,-73.9571,["shop","food","art"],0,120,0,"布魯克林潮流區，週末市集","Bedford Ave, Brooklyn, NY 11211"],
+   ["ny_dumbo","DUMBO","DUMBO",40.7033,-73.9881,["nature","art"],0,60,0,"兩橋之間嘅經典影相位","Washington St, Brooklyn, NY 11201"],
+   ["ny_coney","康尼島","Coney Island",40.5755,-73.9707,["family","beach"],0,240,0,"海灘同木板路，夏天遊樂場開放","Coney Island, Brooklyn, NY 11224",["summer","spring"]],
+   ["ny_intrepid","無畏號航空母艦博物館","Intrepid Museum",40.7645,-73.9996,["family","history"],36,120,1,"航母、潛艇同太空梭（約數）","Pier 86, New York, NY 10036"],
+   ["ny_broadway","百老匯音樂劇","Broadway Show",40.7590,-73.9845,["art"],150,180,1,"音樂劇約 US$100–200，建議預先訂票（約數）","Broadway, New York, NY 10036"],
+   ["ny_rockxmas","洛克菲勒聖誕樹","Rockefeller Center Tree",40.7587,-73.9787,["family"],0,45,0,"聖誕樹同溜冰場，約十一月尾至一月","45 Rockefeller Plaza, New York, NY 10111",["winter"]],
+   ["ny_bryant","Bryant Park 冬日市集","Winter Village",40.7536,-73.9832,["shop","family"],0,60,0,"溜冰同聖誕小店，約十月尾至三月","Bryant Park, New York, NY 10018",["winter"]],
+   ["ny_si","史丹頓島渡輪","Staten Island Ferry",40.7013,-74.0133,["nature"],0,60,0,"免費渡輪，途經自由女神像","4 South St, New York, NY 10004"],
+   ["ny_gugg","古根漢博物館","Guggenheim Museum",40.7830,-73.9590,["art"],30,90,1,"螺旋形建築（約數）","1071 5th Ave, New York, NY 10128"],
+   ["ny_woodbury","Woodbury Common 名牌折扣城","Woodbury Common Premium Outlets",41.3175,-74.1043,["shop"],0,420,0,"巴士約 1.5 小時，名牌折扣（約數）","498 Red Apple Ct, Central Valley, NY 10917",null,1],
+   ["ny_dia","Dia Beacon 美術館","Dia Beacon",41.5062,-73.9873,["art","foliage","nature"],20,420,0,"火車約 1.5 小時，哈德遜河秋色（約數）","3 Beekman St, Beacon, NY 12508",["autumn","spring","summer"],1]
+  ],
+  food:[
+   ["ny_russ","Russ & Daughters 早餐","Russ & Daughters Cafe",40.7223,-73.9882,"breakfast",25,"百年煙三文魚貝果店（約數）","127 Orchard St, New York, NY 10002"],
+   ["ny_bagel","Ess-a-Bagel 貝果","Ess-a-Bagel",40.7523,-73.9718,"breakfast",13,"紐約貝果名店","831 3rd Ave, New York, NY 10022"],
+   ["ny_katz","Katz's Delicatessen","Katz's Delicatessen",40.7223,-73.9874,"lunch",30,"《當哈利碰上莎莉》餐廳，凍牛肉三文治","205 E Houston St, New York, NY 10002"],
+   ["ny_joes","Joe's Pizza","Joe's Pizza",40.7306,-74.0023,"lunch",6,"紐約切件薄餅代表","7 Carmine St, New York, NY 10014"],
+   ["ny_shack","Shake Shack 麥迪遜廣場","Shake Shack Madison Square Park",40.7415,-73.9881,"lunch",17,"第一間 Shake Shack，要排隊","Madison Ave & E 23rd St, New York, NY 10010"],
+   ["ny_nomwah","Nom Wah Tea Parlor 點心","Nom Wah Tea Parlor",40.7144,-73.9985,"lunch",25,"1920 年開業老牌點心舖","13 Doyers St, New York, NY 10013"],
+   ["ny_luger","Peter Luger 扒房","Peter Luger Steak House",40.7099,-73.9626,"dinner",110,"百年牛扒館，Brooklyn（約數，要預約）","178 Broadway, Brooklyn, NY 11211"],
+   ["ny_joesh","Joe's Shanghai 小籠包","Joe's Shanghai",40.7156,-73.9972,"dinner",28,"唐人街小籠包名店","46 Bowery, New York, NY 10013"],
+   ["ny_grim","Grimaldi's Pizza","Grimaldi's Pizza",40.7026,-73.9932,"dinner",30,"DUMBO 橋下柴燒薄餅","1 Front St, Brooklyn, NY 11201"],
+   ["ny_chelseaf","Chelsea Market 晚餐","Chelsea Market Dinner",40.7424,-74.0061,"dinner",35,"龍蝦、塔可同多國選擇","75 9th Ave, New York, NY 10011"],
+   ["ny_levain","Levain Bakery 曲奇","Levain Bakery",40.7797,-73.9805,"lunch",6,"巨型曲奇，上西城","167 W 74th St, New York, NY 10023"]
+  ]},
+ paris:{ name:"巴黎", cur:"EUR", center:[48.8566,2.3522], r:25, taxi:[5,1.3], transit:km=>2.5, farN:n=>n>=7?3:n>=5?2:n>=4?1:0,
+  spots:[
+   ["pa_eiffel","艾菲爾鐵塔","Tour Eiffel",48.8584,2.2945,["family","history"],30,120,1,"登頂約 €30–35，建議預約；晚上有閃燈（約數）","Champ de Mars, 5 Av. Anatole France, 75007 Paris"],
+   ["pa_louvre","羅浮宮","Musée du Louvre",48.8606,2.3376,["art","history"],32,240,1,"蒙羅麗莎、勝利女神；必須預約時段（約數）","Rue de Rivoli, 75001 Paris"],
+   ["pa_notre","巴黎聖母院","Notre-Dame de Paris",48.8530,2.3499,["history"],0,45,0,"重開後免費參觀，建議預約時段","6 Parvis Notre-Dame, 75004 Paris"],
+   ["pa_arc","凱旋門","Arc de Triomphe",48.8738,2.2950,["history","family"],16,60,1,"登頂睇十二條大道（約數）","Place Charles de Gaulle, 75008 Paris"],
+   ["pa_champs","香榭麗舍大道","Champs-Élysées",48.8698,2.3076,["shop"],0,75,0,"凱旋門至協和廣場嘅林蔭大道","Av. des Champs-Élysées, 75008 Paris"],
+   ["pa_orsay","奧賽博物館","Musée d'Orsay",48.8600,2.3266,["art"],16,150,1,"印象派收藏，舊火車站改建（約數）","1 Rue de la Légion d'Honneur, 75007 Paris"],
+   ["pa_montm","蒙馬特同聖心堂","Montmartre & Sacré-Cœur",48.8867,2.3431,["art","history"],0,120,0,"山上畫家廣場，睇巴黎全景","35 Rue du Chevalier de la Barre, 75018 Paris"],
+   ["pa_seine","塞納河遊船","Bateaux sur la Seine",48.8640,2.3010,["family"],17,75,0,"黃昏出發最靚（約數）","Port de la Bourdonnais, 75007 Paris"],
+   ["pa_saintech","聖禮拜堂","Sainte-Chapelle",48.8554,2.3450,["history","art"],13,45,1,"彩繪玻璃教堂，排隊長建議預約（約數）","10 Bd du Palais, 75001 Paris"],
+   ["pa_lux","盧森堡公園","Jardin du Luxembourg",48.8462,2.3372,["nature"],0,60,0,"巴黎人嘅後花園，坐綠椅曬太陽","75006 Paris",["spring","summer","autumn"]],
+   ["pa_tuil","杜樂麗花園","Jardin des Tuileries",48.8635,2.3275,["nature"],0,45,0,"連接羅浮宮同協和廣場","Place de la Concorde, 75001 Paris",["spring","summer","autumn"]],
+   ["pa_pomp","龐畢度中心","Centre Pompidou",48.8607,2.3525,["art"],16,120,1,"現代藝術，頂層睇巴黎（翻新期間請查開放，約數）","Place Georges-Pompidou, 75004 Paris"],
+   ["pa_marais","瑪黑區","Le Marais",48.8575,2.3626,["shop","food","history"],0,120,0,"古老街道、猶太區同潮流店","Rue des Rosiers, 75004 Paris"],
+   ["pa_latin","拉丁區","Quartier Latin",48.8510,2.3449,["history","food"],0,90,0,"大學區，書店同小餐館","Rue de la Huchette, 75005 Paris"],
+   ["pa_shake","莎士比亞書店","Shakespeare and Company",48.8526,2.3471,["shop","art"],0,30,0,"傳奇英文書店，對住聖母院","37 Rue de la Bûcherie, 75005 Paris"],
+   ["pa_panth","先賢祠","Panthéon",48.8462,2.3460,["history"],13,60,1,"雨果、居里夫人安葬處（約數）","Place du Panthéon, 75005 Paris"],
+   ["pa_cata","巴黎地下墓穴","Catacombes de Paris",48.8338,2.3324,["history"],29,90,1,"要預約，有樓梯，唔適合幽閉恐懼（約數）","1 Av. du Colonel Henri Rol-Tanguy, 75014 Paris"],
+   ["pa_orang","橘園美術館","Musée de l'Orangerie",48.8638,2.3226,["art"],13,75,1,"莫內《睡蓮》（約數）","Jardin des Tuileries, 75001 Paris"],
+   ["pa_rodin","羅丹美術館","Musée Rodin",48.8553,2.3159,["art"],14,75,1,"《沉思者》花園（約數）","77 Rue de Varenne, 75007 Paris"],
+   ["pa_inval","傷兵院 拿破崙墓","Les Invalides",48.8552,2.3126,["history"],15,75,1,"金色圓頂，拿破崙安葬處（約數）","129 Rue de Grenelle, 75007 Paris"],
+   ["pa_lafay","老佛爺百貨","Galeries Lafayette",48.8738,2.3320,["shop"],0,75,0,"彩色玻璃穹頂同頂樓免費觀景台","40 Bd Haussmann, 75009 Paris"],
+   ["pa_canal","聖馬丁運河","Canal Saint-Martin",48.8711,2.3650,["nature","food"],0,60,0,"河邊咖啡店同鐵橋","Quai de Valmy, 75010 Paris",["spring","summer","autumn"]],
+   ["pa_pere","拉雪茲神父公墓","Père Lachaise",48.8614,2.3933,["history"],0,75,0,"王爾德、莫里森等名人墓地，秋天靜謐","16 Rue du Repos, 75020 Paris"],
+   ["pa_moulin","紅磨坊","Moulin Rouge",48.8841,2.3323,["art"],110,120,1,"歌舞表演（約數，要預約）","82 Bd de Clichy, 75018 Paris"],
+   ["pa_vers","凡爾賽宮","Château de Versailles",48.8049,2.1204,["history","nature"],21,300,1,"RER C 約 40 分鐘；星期一休館，要預約（約數）","Place d'Armes, 78000 Versailles",null,1],
+   ["pa_disney","巴黎迪士尼樂園","Disneyland Paris",48.8722,2.7758,["family"],90,480,1,"RER A 約 40 分鐘；建議網上買票（約數）","77700 Coupvray",null,1],
+   ["pa_giverny","吉維尼 莫內花園","Giverny (Fondation Claude Monet)",49.0759,1.5337,["art","nature"],12,360,0,"春夏花季開放（約 4–10 月），火車約 1 小時加巴士（約數）","84 Rue Claude Monet, 27620 Giverny",["spring","summer"],1]
+  ],
+  food:[
+   ["pa_flore","Café de Flore","Café de Flore",48.8541,2.3326,"breakfast",22,"聖日耳曼經典咖啡館（約數）","172 Bd Saint-Germain, 75006 Paris"],
+   ["pa_dpdi","Du Pain et des Idées","Du Pain et des Idées",48.8710,2.3634,"breakfast",8,"人氣麵包店，牛角包同蝸牛包","34 Rue Yves Toudic, 75010 Paris"],
+   ["pa_falafel","L'As du Fallafel","L'As du Fallafel",48.8574,2.3594,"lunch",10,"瑪黑區猶太街炸鷹嘴豆餅","34 Rue des Rosiers, 75004 Paris"],
+   ["pa_chartier","Bouillon Chartier","Bouillon Chartier",48.8718,2.3431,"lunch",22,"百年平價法餐，要排隊","7 Rue du Faubourg Montmartre, 75009 Paris"],
+   ["pa_breizh","Breizh Café 可麗餅","Breizh Café",48.8596,2.3617,"lunch",22,"布列塔尼薄餅同蘋果酒","109 Rue Vieille du Temple, 75003 Paris"],
+   ["pa_enfants","Marché des Enfants Rouges","Marché des Enfants Rouges",48.8634,2.3623,"lunch",15,"巴黎最古老有蓋市場，多國小食","39 Rue de Bretagne, 75003 Paris"],
+   ["pa_entrec","Le Relais de l'Entrecôte","Le Relais de l'Entrecôte",48.8544,2.3327,"dinner",36,"牛扒薯條套餐，唔接受預約（約數）","20 Rue Saint-Benoît, 75006 Paris"],
+   ["pa_bouillon","Bouillon Pigalle","Bouillon Pigalle",48.8825,2.3378,"dinner",22,"平價法式家常菜","22 Bd de Clichy, 75018 Paris"],
+   ["pa_procope","Le Procope","Le Procope",48.8530,2.3385,"dinner",50,"1686 年開業巴黎最古老咖啡館餐廳（約數）","13 Rue de l'Ancienne Comédie, 75006 Paris"],
+   ["pa_janou","Chez Janou","Chez Janou",48.8556,2.3660,"dinner",40,"普羅旺斯菜，朱古力慕絲名物（約數）","2 Rue Roger Verlomme, 75003 Paris"],
+   ["pa_laduree","Ladurée 馬卡龍","Ladurée Champs-Élysées",48.8705,2.3069,"lunch",25,"經典馬卡龍同下午茶","75 Av. des Champs-Élysées, 75008 Paris"]
+  ]},
+ london:{ name:"倫敦", cur:"GBP", center:[51.5074,-0.1278], r:35, taxi:[4,2.0], transit:km=>2.9, farN:n=>n>=7?3:n>=5?2:n>=4?1:0,
+  spots:[
+   ["ld_tower","倫敦塔","Tower of London",51.5081,-0.0759,["history"],35,150,1,"皇冠珠寶同烏鴉傳說；建議預約（約數）","London EC3N 4AB"],
+   ["ld_tbridge","塔橋","Tower Bridge",51.5055,-0.0754,["history","family"],13,60,1,"玻璃走廊（橋面免費行）（約數）","Tower Bridge Rd, London SE1 2UP"],
+   ["ld_bigben","大笨鐘同國會大樓","Big Ben & Houses of Parliament",51.5007,-0.1246,["history"],0,30,0,"西敏橋上影相最靚","London SW1A 0AA"],
+   ["ld_abbey","西敏寺","Westminster Abbey",51.4993,-0.1273,["history"],30,90,1,"皇室加冕同婚禮場地（約數）","20 Deans Yd, London SW1P 3PA"],
+   ["ld_bp","白金漢宮","Buckingham Palace",51.5014,-0.1419,["history"],0,45,0,"衛兵交接（按日程，請查時間）","London SW1A 1AA"],
+   ["ld_eye","倫敦眼","London Eye",51.5033,-0.1195,["family"],35,45,1,"泰晤士河畔摩天輪（約數）","Riverside Building, London SE1 7PB"],
+   ["ld_bm","大英博物館","British Museum",51.5194,-0.1270,["history","art"],0,180,0,"免費入場，羅塞塔石碑","Great Russell St, London WC1B 3DG"],
+   ["ld_ng","國家美術館","National Gallery",51.5089,-0.1283,["art"],0,120,0,"免費，特拉法加廣場旁","Trafalgar Sq, London WC2N 5DN"],
+   ["ld_tate","泰特現代美術館","Tate Modern",51.5076,-0.0994,["art"],0,90,0,"舊發電廠改建，常設展免費","Bankside, London SE1 9TG"],
+   ["ld_stp","聖保羅大教堂","St Paul's Cathedral",51.5138,-0.0984,["history"],25,75,1,"登圓頂睇倫敦（約數）","St Paul's Churchyard, London EC4M 8AD"],
+   ["ld_shard","碎片大廈 The View","The View from The Shard",51.5045,-0.0865,["family"],32,60,1,"西歐最高觀景台（約數）","32 London Bridge St, London SE1 9SG"],
+   ["ld_borough","Borough Market","Borough Market",51.5055,-0.0910,["food"],0,75,0,"倫敦最古老美食市場，週日休息（請查開放）","8 Southwark St, London SE1 1TL"],
+   ["ld_covent","柯芬園","Covent Garden",51.5117,-0.1240,["shop","art"],0,75,0,"街頭表演同小店","Covent Garden, London WC2E 8RF"],
+   ["ld_camden","卡姆登市集","Camden Market",51.5415,-0.1465,["shop","food"],0,120,0,"潮流同世界美食市集","Camden Lock Pl, London NW1 8AF"],
+   ["ld_hyde","海德公園","Hyde Park",51.5073,-0.1657,["nature"],0,75,0,"蛇形湖同 Speakers' Corner","London W2 2UH",["spring","summer","autumn"]],
+   ["ld_vam","維多利亞與艾伯特博物館","V&A Museum",51.4966,-0.1722,["art","history"],0,120,0,"免費，工藝同時裝","Cromwell Rd, London SW7 2RL"],
+   ["ld_nhm","自然史博物館","Natural History Museum",51.4967,-0.1764,["family","history"],0,150,0,"免費，恐龍同藍鯨","Cromwell Rd, London SW7 5BD"],
+   ["ld_portobello","諾丁山 Portobello 市集","Portobello Road Market",51.5152,-0.2050,["shop","art"],0,90,0,"古董同彩色屋（星期六最熱鬧）","Portobello Rd, London W11 1LA"],
+   ["ld_soho","蘇豪區同皮卡迪利圓環","Soho & Piccadilly Circus",51.5100,-0.1347,["shop","food"],0,75,0,"戲院區同唐人街旁","Piccadilly Circus, London W1J 9HS"],
+   ["ld_oxford","牛津街","Oxford Street",51.5154,-0.1410,["shop"],0,90,0,"歐洲最繁忙購物街","Oxford St, London W1C"],
+   ["ld_harrods","哈洛斯百貨","Harrods",51.4994,-0.1632,["shop"],0,60,0,"皇室御用百貨，食品廳","87-135 Brompton Rd, London SW1X 7XL"],
+   ["ld_green","格林威治","Greenwich",51.4769,-0.0005,["history","nature"],22,150,0,"皇家天文台（約數），公園同市集","Greenwich, London SE10 9NF"],
+   ["ld_globe","莎士比亞環球劇院","Shakespeare's Globe",51.5081,-0.0972,["art","history"],25,90,1,"導賞團或睇戲（約數）","21 New Globe Walk, London SE1 9DT"],
+   ["ld_sky","Sky Garden 天空花園","Sky Garden",51.5112,-0.0836,["family"],0,60,1,"免費但要網上預約","1 Sky Garden Walk, London EC3M 8AF"],
+   ["ld_abbeyroad","Abbey Road 斑馬線","Abbey Road Crossing",51.5320,-0.1777,["art"],0,20,0,"披頭四專輯封面位置","Abbey Rd, London NW8 9AY"],
+   ["ld_kew","邱園皇家植物園","Kew Gardens",51.4787,-0.2956,["nature"],22,180,0,"世界遺產植物園（約數）","Richmond TW9 3AE",["spring","summer","autumn"]],
+   ["ld_westend","西區音樂劇","West End Show",51.5125,-0.1310,["art"],80,180,1,"音樂劇約 £50–120（約數）","Shaftesbury Ave, London W1D"],
+   ["ld_hampton","漢普頓宮","Hampton Court Palace",51.4037,-0.3375,["history"],30,180,1,"亨利八世王宮同迷宮（約數）","Molesey, East Molesey KT8 9AU"],
+   ["ld_winter","Winter Wonderland","Hyde Park Winter Wonderland",51.5045,-0.1512,["family","shop"],0,120,0,"海德公園聖誕市集同遊樂場，約十一月中至一月初","Hyde Park, London W2 2UH",["winter"]],
+   ["ld_windsor","溫莎城堡","Windsor Castle",51.4839,-0.6044,["history"],32,300,1,"火車約 1 小時，有衛兵交接（約數）","Windsor SL4 1NJ",null,1],
+   ["ld_oxford2","牛津一日遊","Oxford",51.7548,-1.2544,["history","art"],0,480,0,"火車約 1 小時，大學同哈利波特場景","Oxford OX1",null,1],
+   ["ld_stone","巨石陣同巴斯","Stonehenge",51.1789,-1.8262,["history"],25,480,1,"一日團較方便（約數）","Amesbury, Salisbury SP4 7DE",null,1],
+   ["ld_hp","哈利波特製片廠之旅","Warner Bros. Studio Tour London",51.6900,-0.4187,["family"],55,300,1,"Watford 近郊，要預約（約數）","Studio Tour Dr, Leavesden, Watford WD25 7LR",null,1]
+  ],
+  food:[
+   ["ld_dishoom","Dishoom 早餐","Dishoom Covent Garden",51.5123,-0.1271,"breakfast",17,"孟買式早餐，培根 Naan 卷，要排隊","12 Upper St Martin's Ln, London WC2H 9FB"],
+   ["ld_regency","Regency Café 英式早餐","Regency Cafe",51.4930,-0.1325,"breakfast",11,"經典英式早餐，Westminster 附近","17-19 Regency St, London SW1P 4BY"],
+   ["ld_boroughf","Borough Market 小食","Borough Market Lunch",51.5055,-0.0910,"lunch",13,"烤芝士三文治、海鮮同甜品","8 Southwark St, London SE1 1TL"],
+   ["ld_poppies","Poppies Fish & Chips","Poppies Fish & Chips",51.5136,-0.1355,"lunch",17,"懷舊風格炸魚薯條","6-8 Hanbury St, London E1 6QR"],
+   ["ld_padella","Padella 手工意粉","Padella",51.5050,-0.0912,"lunch",13,"Borough Market 旁手工意粉，要排隊","6 Southwark St, London SE1 1TQ"],
+   ["ld_beigel","Beigel Bake","Beigel Bake Brick Lane",51.5246,-0.0715,"lunch",8,"24 小時咸牛肉貝果","159 Brick Ln, London E1 6SB"],
+   ["ld_flat","Flat Iron 牛扒","Flat Iron Covent Garden",51.5118,-0.1265,"dinner",20,"平價牛扒，送免費朱古力雪糕","17-18 Henrietta St, London WC2E 8QH"],
+   ["ld_dishoomd","Dishoom Carnaby","Dishoom Carnaby",51.5134,-0.1397,"dinner",28,"印度餐廳，Black Daal 招牌","22 Kingly St, London W1B 5QP"],
+   ["ld_rules","Rules 英國老餐廳","Rules Restaurant",51.5107,-0.1233,"dinner",55,"1798 年開業，英式野味同派（約數）","34-35 Maiden Ln, London WC2E 7LB"],
+   ["ld_bao","Bao Soho","Bao Soho",51.5134,-0.1355,"dinner",30,"台式割包","53 Lexington St, London W1F 9AS"],
+   ["ld_churchill","The Churchill Arms","The Churchill Arms",51.5069,-0.1948,"dinner",18,"滿樓鮮花嘅酒吧，泰式菜同 pub food","119 Kensington Church St, London W8 7LN"]
+  ]}
+};
+/* ----- 將城市註冊入 DEST_DATA ----- */
+Object.keys(CITIES).forEach(k=>{ const c = CITIES[k]; DEST_DATA[k] = {name:c.name, cur:c.cur, farN:c.farN}; });
+const CUR_SYM = {JPY:"¥", KRW:"₩", EUR:"€", GBP:"£", USD:"$", CAD:"$", MXN:"$"};
+function cityKeyOf(d){ if(!d) return null; for(const k of Object.keys(CITIES)){ const c = CITIES[k]; if(haversineKm({lat:d.lat,lng:d.lng},{lat:c.center[0],lng:c.center[1]}) < c.r) return k; } return null; }
+function cityPool(k){ return CITIES[k].spots.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""})); }
+function cityFood(k){ return CITIES[k].food.map(x=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], meal:x[5], costMXN:x[6], note:x[7], addr:x[8]})); }
+
+/* ===================== 新增行程：問完問題 → ① 指定行程（揀推薦景點）／② 所有行程套餐 ===================== */
+const INTEREST_TH = {"🍜 美食":"food","🏛 歷史":"history","🎨 藝術文化":"art","🌿 自然":"nature","🛍 購物":"shop","👨‍👩‍👧 親子":"family"};
+function wizThemes(w){ return [...new Set((w.interests||[]).map(x=>INTEREST_TH[x]).filter(Boolean))]; }
+function wizPerDay(w){ return ({relax:3, mid:4, fast:5})[w.pace] || 4; }
+
+function wizStart(){
+  const w = state.wiz, d = w.dest; if(!d) return;
+  if(!w.start || !w.end || w.end < w.start){ toast("請揀返正確嘅日期"); wizOpen("when"); return; }
+  if(wizNightsOf(w) > 20){ toast("最多規劃 21 晚"); wizOpen("when"); return; }
+  setState({wiz:{...w, step:"choose"}});
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function wizBack(){
+  const w = state.wiz; if(!w) return;
+  if(w.step==="choose") setState({wiz:{...w, step:null}});
+  else setState({wiz:{...w, step:"choose"}});
+}
+function wizPrepPk(){
+  const w = state.wiz, d = w.dest, n = wizNightsOf(w);
+  state.pk = { dest:{name:d.name, sub:d.sub||"", lat:d.lat, lng:d.lng, tz:d.tz, em:d.em}, q:"", nights:Math.max(2,Math.min(6,n)), themes:wizThemes(w), season:seasonOfDate(w.start, d.lat), pool:null, loading:false, err:false, apply:null, start:w.start, adults:w.adults, kids:w.kids };
+}
+function wizPickMode(mode){
+  const w = state.wiz; wizPrepPk();
+  state.wiz = {...w, step:mode, sel:undefined};
+  ensurePool();
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function wizBlank(){
+  // 舊做法：直接建立空白旅程（墨西哥城會放預設景點）
+  const w = state.wiz, d = w.dest;
+  const mx = haversineKm({lat:d.lat,lng:d.lng},{lat:19.42,lng:-99.15})<120, bk = builtinKey(d);
+  createTripFromWizard({ name:d.name+"之旅", dates:fmtTripDates(w.start,w.end), note:"", startISO:w.start, endISO:w.end, tz:d.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:mx, adults:w.adults, kids:w.kids, interests:[...w.interests], pace:w.pace, budgetCAD:BUDGETS[w.budget].cad, cur: bk ? DEST_DATA[bk].cur : "CAD" });
+  state.stays = [defaultStay()];
+  const days = freshPlan(); state.planDays = days; scheduleAll();
+  state.zonePrev = null; state.mapSel = null; state.pk = null;
+  setState({screen:"plan", planViewMode:"map", activeDay:Math.min(1,days.length-1), wiz:null, trips:state.trips, planDays:[...days], stays:[...state.stays], clock:{mode:"demo", demoISO:demoDayISO()+"T08:00"}});
+  toast(mx ? "已建立行程，已放入墨西哥城建議景點" : "已建立空白行程，用「＋」加入你想去嘅地方");
+}
+
+function wizSummary(w){
+  const d = w.dest, n = wizNightsOf(w), bk = builtinKey(d);
+  return `<div class="wz-sum"><b>${d.em||"📍"} ${esc(d.name)}</b> · ${fmtTripDates(w.start,w.end)}（${n} 晚）· ${w.adults} 位成人${w.kids?`、${w.kids} 位小朋友`:""}<br><span class="muted">${bk ? "✅ 內置精選景點同餐廳資料（含價錢同交通估算）" : "🌐 用 OpenStreetMap 公開資料（要有網絡，質素視乎地區）"}</span></div>`;
+}
+function renderWizStep(){
+  const w = state.wiz, d = w.dest, st = w.step;
+  const hr = new Date().getHours();
+  let title = "", sub = "", body = "";
+  if(st==="choose"){
+    title = `點樣規劃 ${esc(d.name)}？`; sub = "揀一個方式開始，之後每一項都可以再改";
+    body = `${wizSummary(w)}
+      <div class="wz-choice" onclick="wizPickMode('spots')"><div class="wc-ic">🎯</div><div class="wc-t"><b>指定行程</b><span>睇推薦景點，自己揀想去嘅，我幫你按日順路排好，仲會配埋餐廳</span></div><i>›</i></div>
+      <div class="wz-choice" onclick="wizPickMode('packages')"><div class="wc-ic">🧳</div><div class="wc-t"><b>所有行程套餐</b><span>旅行社式現成行程：3日2夜至7日6夜，悠閒／適中／緊湊三種節奏，一撳套用</span></div><i>›</i></div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px;" onclick="wizBlank()">都唔使，直接建立空白旅程</button>`;
+  } else if(st==="spots"){
+    title = `揀你想去嘅景點`; sub = `${esc(d.name)} 推薦景點，已按你嘅興趣同季節預先揀好，可以自己加減`;
+    body = renderWizSpots();
+  } else if(st==="packages"){
+    title = `${esc(d.name)} 行程套餐`; sub = "揀一個套餐，撳「套用」就建立旅程";
+    body = renderWizPackages();
+  }
+  return `
+  <div class="screen home" data-keepscroll="screen">
+    <button class="wz-back" onclick="wizBack()">‹ ${st==="choose"?"返回問題":"返回揀方式"}</button>
+    <div class="home-hero" style="padding-top:calc(env(safe-area-inset-top,0px) + 14px);">
+      <h1 style="font-size:24px;">${title}</h1>
+      <div class="hh-sub">${sub}</div>
+    </div>
+    ${body}
+  </div>`;
+}
+
+/* ----- ① 指定行程：推薦景點 ----- */
+function wizDefaultSel(){
+  const w = state.wiz, pool = themedPool(), nd = wizNightsOf(w)+1;
+  const near = pool.filter(x=>!x.far);
+  return near.slice(0, Math.min(near.length, nd*wizPerDay(w))).map(x=>x.id);
+}
+function wizSpotMeta(x){
+  const k = builtinKey(pk().dest);
+  const thm = (x.th||[]).slice(0,3).map(t=>THEMES[t]?THEMES[t].em:"").join("");
+  const cost = k ? (x.cost ? fmtAmtRaw(x.cost) : "免費") : "";
+  return `${thm} ${x.dur?`約 ${fmtMin(x.dur)}`:""}${cost?` · ${cost}`:""}${x.ticket?" · 🎫 建議預約":""}`;
+}
+function renderWizSpots(){
+  const w = state.wiz, p = pk(), d = p.dest;
+  if(p.loading) return `<div class="stop-empty" style="margin:16px 0;">🌐 搵緊 ${esc(d.name)} 嘅熱門景點…</div>`;
+  if(p.err || !p.pool || !p.pool.length) return `<div class="stop-empty" style="margin:16px 0;">暫時搵唔到 ${esc(d.name)} 嘅景點資料（要有網絡）<br><button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="ensurePool()">再試</button><br><button class="btn btn-ghost btn-sm" style="margin-top:8px;" onclick="wizBlank()">直接建立空白旅程，自己加景點</button></div>`;
+  const pool = themedPool();
+  if(!w.sel) w.sel = wizDefaultSel();
+  const sel = new Set(w.sel), n = w.sel.length, nd = wizNightsOf(w)+1;
+  const total = pool.filter(x=>sel.has(x.id)).reduce((s,x)=>s+(+x.cost||0),0);
+  const tags = `<div class="wz-themes">${Object.keys(THEMES).map(k=>`<span class="chip ${p.themes.includes(k)?"selected":""}" onclick="wizToggleTheme('${k}')">${THEMES[k].em} ${THEMES[k].l}</span>`).join("")}</div>`;
+  const rows = pool.map(x=>`<div class="sp-pick ${sel.has(x.id)?"on":""}" onclick="wizToggleSpot('${String(x.id).replace(/'/g,"")}')">
+      <div class="sp-ck">${sel.has(x.id)?"✓":""}</div>
+      <div class="sp-body"><b>${esc(x.name)}</b>${x.far?' <em class="sp-far">一日遊</em>':""}<div class="sp-meta">${esc(wizSpotMeta(x))}</div><div class="sp-hint">${esc(x.hint||"")}</div></div></div>`).join("");
+  return `${tags}
+    <div class="muted" style="font-size:12px;margin:4px 2px 8px;">💡 ${esc(SEASON_TIP[p.season])}</div>
+    <div class="two" style="margin-bottom:10px;"><button class="btn btn-ghost btn-sm" onclick="wizSelAll()">全選</button><button class="btn btn-ghost btn-sm" onclick="wizSelNone()">清除</button></div>
+    <div class="sp-list">${rows}</div>
+    <div class="wz-bar"><button class="btn btn-primary" onclick="wizBuildFromSpots()">✨ 用 ${n} 個景點排 ${nd} 日行程${total&&builtinKey(d)?`（預測 ${fmtAmtRaw(total)}）`:""}</button></div>`;
+}
+function wizToggleTheme(k){ const p = pk(); p.themes = p.themes.includes(k) ? p.themes.filter(x=>x!==k) : [...p.themes, k]; state.wiz.sel = undefined; if(builtinKey(p.dest)) render(); else ensurePool(); }
+function wizToggleSpot(id){ const w = state.wiz, i = w.sel.findIndex(x=>String(x)===String(id)); if(i>=0) w.sel.splice(i,1); else w.sel.push(id); buzz(6); render(); }
+function wizSelAll(){ state.wiz.sel = themedPool().map(x=>x.id); render(); }
+function wizSelNone(){ state.wiz.sel = []; render(); }
+function wizBuildFromSpots(){
+  const w = state.wiz, p = pk(), d = w.dest, bk = builtinKey(d), sel = new Set((w.sel||[]).map(String));
+  const pool = themedPool().filter(x=>sel.has(String(x.id)));
+  if(!pool.length){ toast("請至少揀一個景點"); return; }
+  const nDays = wizNightsOf(w)+1;
+  const farN = pool.filter(x=>x.far).length, nearN = pool.length - farN;
+  const nearDays = Math.max(1, nDays - Math.min(farN, nDays-1));
+  const perDay = Math.max(2, Math.min(6, Math.ceil(nearN/nearDays)));
+  const plan = generatePlan(pool.map((x,i)=>({...x, rank:i})), nDays, perDay, bk, {forceFar:true});
+  createTripFromWizard({ name:d.name+"之旅", dates:fmtTripDates(w.start,w.end), note:"", startISO:w.start, endISO:w.end, tz:d.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:isMexDest(d), adults:w.adults, kids:w.kids, interests:[...w.interests], pace:w.pace, budgetCAD:BUDGETS[w.budget].cad, cur: bk ? DEST_DATA[bk].cur : "CAD" });
+  state.stays = [defaultStay()];
+  const days = dayMeta().map(([iso,label],i)=>({dateISO:iso, date:label, items:plan[i]||[], anchorEnd:null}));
+  state.stays.forEach(s=>syncStayItems(days, s)); state.planDays = days; scheduleAll();
+  days.forEach((_,i)=>{ try{ optimizeDayOrder(i); }catch(e){} scheduleDay(i); });
+  state.mapSel = null; state.zonePrev = null; state.pk = null;
+  setState({screen:"plan", planViewMode:"map", activeDay:0, wiz:null, trips:state.trips, planDays:[...days], stays:[...state.stays], clock:{mode:"demo", demoISO:demoDayISO()+"T08:00"}});
+  toast(plan.length<nDays ? "景點唔夠排滿全部日子，可以用「＋」再加" : "已用你揀嘅景點排好行程，每一項都可以自己改");
+}
+
+/* ----- ② 所有行程套餐 ----- */
+function renderWizPackages(){
+  const w = state.wiz, p = pk(), d = p.dest, n = wizNightsOf(w);
+  if(p.loading) return `<div class="stop-empty" style="margin:16px 0;">🌐 搵緊 ${esc(d.name)} 嘅熱門景點…</div>`;
+  if(p.err || !p.pool || !p.pool.length) return `<div class="stop-empty" style="margin:16px 0;">暫時搵唔到 ${esc(d.name)} 嘅景點資料（要有網絡）<br><button class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="ensurePool()">再試</button></div>`;
+  const cards = Object.keys(PK_PACES).map(k=>{
+    const days = planFor(p.nights, k), cost = pkCost(days);
+    return `<div class="pk-card">
+      <div class="pk-top"><div><div class="pk-title">${esc(d.name)} · ${pkLabel(p.nights)}</div><div class="pk-sub">${pkTag()}<br>${PK_PACES[k].l} · 每日約 ${PK_PACES[k].n} 個景點${cost&&builtinKey(d)?` · 預測 ${fmtAmtRaw(cost)}`:""}</div></div></div>
+      <div class="pk-days">${days.map((x,i)=>`<div class="pk-day"><b>D${i+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" → ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
+      <div class="two" style="margin-top:10px;"><button class="btn btn-primary btn-sm" onclick="openPkApply('${k}')">✨ 套用</button><button class="btn btn-ghost btn-sm" onclick="copyText(pkText(${p.nights},'${k}'),'已複製行程，貼去 WhatsApp 就得')">📋 複製</button></div>
+    </div>`;
+  }).join("");
+  return `<div class="pk-q" style="margin-top:0;">去幾耐？<span class="muted" style="font-weight:600;font-size:12px;"> 你揀咗 ${n} 晚${n>6||n<2?"，套餐只有 3日2夜至7日6夜":""}</span></div>
+    <div class="pk-nights">${PK_NIGHTS.map(x=>`<span class="chip ${p.nights===x?"selected":""}" onclick="pk().nights=${x};render()">${pkLabel(x)}</span>`).join("")}</div>
+    <div class="pk-q">想要咩類型？<span class="muted" style="font-weight:600;font-size:12px;"> 已按你嘅興趣預選</span></div>
+    <div>${Object.keys(THEMES).map(k=>`<span class="chip ${p.themes.includes(k)?"selected":""}" onclick="togglePkTheme('${k}')">${THEMES[k].em} ${THEMES[k].l}</span>`).join("")}</div>
+    <div class="muted" style="font-size:12px;margin:10px 2px;">💡 ${esc(SEASON_TIP[p.season])}</div>
+    ${cards}
+    <p class="muted" style="font-size:11.5px;margin:10px 2px;">價錢係約數，出發前請確認。套用後每一項都可以自由改。</p>`;
 }
 
 /* ===================== 智能層：相片浮水印 / 交通資訊 / 下一步倒數 / 小助手 ===================== */
@@ -3588,7 +4030,12 @@ function loadPhotos(){
 }
 
 /* ----- 交通資訊（步行／轉乘／的士，大約）----- */
-function localMoney(n, k){ if(k==="chi" && Math.abs(n-Math.round(n))>0.01) return "$"+(+n).toFixed(2); n = Math.round(n); return k==="tokyo" ? "¥"+n.toLocaleString() : "$"+n; }
+function localMoney(n, k){
+  const c = (DEST_DATA[k]||{}).cur, sym = (typeof CUR_SYM!=="undefined" && CUR_SYM[c]) || "$";
+  if(c==="KRW") return "₩"+(Math.round(n/100)*100).toLocaleString();
+  if((c==="USD"||c==="EUR"||c==="GBP") && Math.abs(n-Math.round(n))>0.01) return sym+(+n).toFixed(2);
+  n = Math.round(n); return sym+n.toLocaleString();
+}
 function travelOptions(a, b){
   if(!a || !b || a.lat==null || b.lat==null) return null;
   const km = haversineKm(a,b)*1.3; if(km < 0.05) return null;
@@ -3597,6 +4044,7 @@ function travelOptions(a, b){
   let fareTaxi = null, fareTransit = null;
   if(k==="tokyo"){ fareTaxi = Math.round((500+Math.max(0,km-1.1)*392)/10)*10; fareTransit = km<1.2 ? null : (km<3?180:km<8?220:km<15?290:420); }
   else if(k==="chi"){ fareTaxi = Math.round(5+km*1.5); fareTransit = km>1.2 ? 2.75 : null; }
+  else if(typeof CITIES!=="undefined" && CITIES[k]){ const c = CITIES[k]; fareTaxi = Math.round(c.taxi[0]+Math.max(0,km-1.1)*c.taxi[1]); if(c.cur==="JPY") fareTaxi = Math.round(fareTaxi/10)*10; if(c.cur==="KRW") fareTaxi = Math.round(fareTaxi/100)*100; fareTransit = km<1.2 ? null : c.transit(km); }
   else if(k==="mex"){ fareTaxi = Math.round(30+km*9.5+taxi*0.8); fareTransit = km>1.5 ? 5 : null; }
   const best = foot<=15 ? "foot" : (fareTransit!=null && transit<=taxi+10 ? "transit" : "taxi");
   return {km, foot, taxi, transit, fareTaxi, fareTransit, best, k};
