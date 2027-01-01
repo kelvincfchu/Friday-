@@ -1,5 +1,5 @@
 {
- "note": "每個城市所有內置景點 id＝名稱（[far] 表示一日遊）。top10.json 只可以用呢度嘅 id。",
+ "note": "每個城市所有內置景點同餐廳 id＝名稱。top10.json 只可以用呢度嘅 id（景點排名用 cities.<key>.top，餐廳排名用 restaurants.<key>.top）。餐廳括號內係現時每人價位（當地貨幣）。",
  "cities": {
   "mex": {
    "city": "墨西哥城",
@@ -20,6 +20,13 @@
     "unam": "國立自治大學 UNAM 中央圖書館",
     "basilica": "瓜達盧佩聖母聖殿",
     "coyoacan": "科約阿坎 Coyoacán"
+   },
+   "restaurants": {
+    "rosetta": "Panadería Rosetta（breakfast，約 200 MXN）",
+    "tacuba": "Café de Tacuba（lunch，約 350 MXN）",
+    "moro": "Churrería El Moro（snack，約 150 MXN）",
+    "coyomkt": "Mercado de Coyoacán（市場小食）（lunch，約 150 MXN）",
+    "mroma": "Mercado Roma（dinner，約 300 MXN）"
    }
   },
   "chi": {
@@ -63,6 +70,20 @@
     "dunes": "印第安納沙丘國家公園[far]",
     "milwaukee": "密爾沃基一日遊[far]",
     "starved": "Starved Rock 州立公園[far]"
+   },
+   "restaurants": {
+    "wildberry": "Wildberry Pancakes 早餐（breakfast，約 18 USD）",
+    "loumitchell": "Lou Mitchell's 老牌早餐（breakfast，約 16 USD）",
+    "portillos": "Portillo's 芝加哥熱狗（lunch，約 14 USD）",
+    "alsbeef": "Al's #1 Italian Beef（lunch，約 12 USD）",
+    "revival": "Revival Food Hall（lunch，約 16 USD）",
+    "chinatownfood": "唐人街 點心（lunch，約 25 USD）",
+    "malnatis": "Lou Malnati's 深盤薄餅（dinner，約 28 USD）",
+    "giordanos": "Giordano's 夾心薄餅（dinner，約 28 USD）",
+    "pequods": "Pequod's 焦邊薄餅（dinner，約 28 USD）",
+    "aucheval": "Au Cheval 漢堡（dinner，約 30 USD）",
+    "goat": "Girl & the Goat（dinner，約 65 USD）",
+    "gibsons": "Gibsons 扒房（dinner，約 90 USD）"
    }
   },
   "kyoto": {
@@ -97,6 +118,18 @@
     "ky_nara": "奈良公園 東大寺[far]",
     "ky_uji": "宇治 平等院[far]",
     "ky_himeji": "姬路城[far]"
+   },
+   "restaurants": {
+    "ky_arabica": "% Arabica 東山（breakfast，約 700 JPY）",
+    "ky_smart": "Smart Coffee 京都（breakfast，約 1300 JPY）",
+    "ky_ramen": "京都拉麵小路（lunch，約 1100 JPY）",
+    "ky_yudofu": "南禪寺 順正 湯豆腐（lunch，約 3500 JPY）",
+    "ky_tsujiri": "祇園辻利 抹茶（lunch，約 1600 JPY）",
+    "ky_omen": "Omen 烏冬 銀閣寺（lunch，約 1500 JPY）",
+    "ky_katsu": "京都勝牛 先斗町（dinner，約 2500 JPY）",
+    "ky_izuju": "祇園 いづう 鯖魚壽司（dinner，約 3500 JPY）",
+    "ky_pontodin": "先斗町 居酒屋晚餐（dinner，約 5000 JPY）",
+    "ky_kaiseki": "京都懷石 午餐（dinner，約 8000 JPY）"
    }
   },
   "tokyo": {
@@ -136,6 +169,18 @@
     "nikko": "日光 東照宮[far]",
     "fuji": "河口湖 富士山[far]",
     "yokohama": "橫濱 港未來同中華街[far]"
+   },
+   "restaurants": {
+    "tsukijiegg": "築地 玉子燒早餐（breakfast，約 1500 JPY）",
+    "eggsn": "Eggs 'n Things 原宿（breakfast，約 1800 JPY）",
+    "ichiran": "一蘭拉麵 新宿（lunch，約 1100 JPY）",
+    "ramenst": "東京拉麵街（lunch，約 1200 JPY）",
+    "daikoku": "大黑家 天麩羅（lunch，約 2000 JPY）",
+    "maisen": "Maisen 炸豬扒 表參道（lunch，約 2200 JPY）",
+    "ameyoko": "阿美橫丁 小食（lunch，約 1200 JPY）",
+    "omoidedin": "思出橫丁 燒鳥晚餐（dinner，約 3500 JPY）",
+    "gonpachi": "權八 西麻布（dinner，約 4000 JPY）",
+    "sushizanmai": "築地 壽司三昧（dinner，約 3500 JPY）"
    }
   },
   "osaka": {
@@ -163,6 +208,19 @@
     "os_kyoto": "京都 一日遊[far]",
     "os_kobe": "神戶 北野異人館[far]",
     "os_himeji": "姬路城[far]"
+   },
+   "restaurants": {
+    "os_komeda": "Komeda 珈琲 道頓堀（breakfast，約 800 JPY）",
+    "os_kuromonb": "黑門市場 早餐（breakfast，約 1500 JPY）",
+    "os_takowana": "章魚燒 わなか 道頓堀（lunch，約 800 JPY）",
+    "os_daruma": "串炸 だるま 新世界（lunch，約 2500 JPY）",
+    "os_mizuno": "美津の 大阪燒（lunch，約 2000 JPY）",
+    "os_ichiran": "一蘭拉麵 道頓堀（lunch，約 1100 JPY）",
+    "os_kani": "蟹道樂 道頓堀（dinner，約 6000 JPY）",
+    "os_tsuruhashi": "鶴橋 燒肉街（dinner，約 4000 JPY）",
+    "os_hozenjid": "法善寺橫丁 居酒屋（dinner，約 3500 JPY）",
+    "os_kitashin": "北新地 串揚（dinner，約 5000 JPY）",
+    "os_gyoza": "王將 餃子（dinner，約 1500 JPY）"
    }
   },
   "seoul": {
@@ -195,6 +253,19 @@
     "sl_everland": "愛寶樂園 Everland[far]",
     "sl_suwon": "水原華城[far]",
     "sl_nami": "南怡島[far]"
+   },
+   "restaurants": {
+    "sl_isaac": "Isaac Toast 明洞（breakfast，約 5000 KRW）",
+    "sl_onion": "Café Onion 聖水（breakfast，約 9000 KRW）",
+    "sl_tosok": "土俗村蔘雞湯（lunch，約 19000 KRW）",
+    "sl_kyoja": "明洞餃子（lunch，約 13000 KRW）",
+    "sl_gwangjangf": "廣藏市場 小食（lunch，約 15000 KRW）",
+    "sl_hadong": "河東館 牛骨湯（lunch，約 14000 KRW）",
+    "sl_maple": "Maple Tree House 烤肉（dinner，約 55000 KRW）",
+    "sl_jang": "獎忠洞 豬腳街（dinner，約 35000 KRW）",
+    "sl_chicken": "弘大 炸雞啤酒（dinner，約 25000 KRW）",
+    "sl_pocha": "鍾路 路邊帳篷酒館（dinner，約 30000 KRW）",
+    "sl_bbq": "烤五花肉 麻浦（dinner，約 35000 KRW）"
    }
   },
   "paris": {
@@ -227,6 +298,19 @@
     "pa_vers": "凡爾賽宮[far]",
     "pa_disney": "巴黎迪士尼樂園[far]",
     "pa_giverny": "吉維尼 莫內花園[far]"
+   },
+   "restaurants": {
+    "pa_flore": "Café de Flore（breakfast，約 22 EUR）",
+    "pa_dpdi": "Du Pain et des Idées（breakfast，約 8 EUR）",
+    "pa_falafel": "L'As du Fallafel（lunch，約 10 EUR）",
+    "pa_chartier": "Bouillon Chartier（lunch，約 22 EUR）",
+    "pa_breizh": "Breizh Café 可麗餅（lunch，約 22 EUR）",
+    "pa_enfants": "Marché des Enfants Rouges（lunch，約 15 EUR）",
+    "pa_entrec": "Le Relais de l'Entrecôte（dinner，約 36 EUR）",
+    "pa_bouillon": "Bouillon Pigalle（dinner，約 22 EUR）",
+    "pa_procope": "Le Procope（dinner，約 50 EUR）",
+    "pa_janou": "Chez Janou（dinner，約 40 EUR）",
+    "pa_laduree": "Ladurée 馬卡龍（lunch，約 25 EUR）"
    }
   },
   "london": {
@@ -265,6 +349,19 @@
     "ld_oxford2": "牛津一日遊[far]",
     "ld_stone": "巨石陣同巴斯[far]",
     "ld_hp": "哈利波特製片廠之旅[far]"
+   },
+   "restaurants": {
+    "ld_dishoom": "Dishoom 早餐（breakfast，約 17 GBP）",
+    "ld_regency": "Regency Café 英式早餐（breakfast，約 11 GBP）",
+    "ld_boroughf": "Borough Market 小食（lunch，約 13 GBP）",
+    "ld_poppies": "Poppies Fish & Chips（lunch，約 17 GBP）",
+    "ld_padella": "Padella 手工意粉（lunch，約 13 GBP）",
+    "ld_beigel": "Beigel Bake（lunch，約 8 GBP）",
+    "ld_flat": "Flat Iron 牛扒（dinner，約 20 GBP）",
+    "ld_dishoomd": "Dishoom Carnaby（dinner，約 28 GBP）",
+    "ld_rules": "Rules 英國老餐廳（dinner，約 55 GBP）",
+    "ld_bao": "Bao Soho（dinner，約 30 GBP）",
+    "ld_churchill": "The Churchill Arms（dinner，約 18 GBP）"
    }
   },
   "nyc": {
@@ -300,6 +397,19 @@
     "ny_gugg": "古根漢博物館",
     "ny_woodbury": "Woodbury Common 名牌折扣城[far]",
     "ny_dia": "Dia Beacon 美術館[far]"
+   },
+   "restaurants": {
+    "ny_russ": "Russ & Daughters 早餐（breakfast，約 25 USD）",
+    "ny_bagel": "Ess-a-Bagel 貝果（breakfast，約 13 USD）",
+    "ny_katz": "Katz's Delicatessen（lunch，約 30 USD）",
+    "ny_joes": "Joe's Pizza（lunch，約 6 USD）",
+    "ny_shack": "Shake Shack 麥迪遜廣場（lunch，約 17 USD）",
+    "ny_nomwah": "Nom Wah Tea Parlor 點心（lunch，約 25 USD）",
+    "ny_luger": "Peter Luger 扒房（dinner，約 110 USD）",
+    "ny_joesh": "Joe's Shanghai 小籠包（dinner，約 28 USD）",
+    "ny_grim": "Grimaldi's Pizza（dinner，約 30 USD）",
+    "ny_chelseaf": "Chelsea Market 晚餐（dinner，約 35 USD）",
+    "ny_levain": "Levain Bakery 曲奇（lunch，約 6 USD）"
    }
   }
  }

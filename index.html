@@ -692,6 +692,11 @@
   .guide-card{ padding:14px 16px; } .gd-row{ display:flex; gap:10px; font-size:12.5px; line-height:1.55; margin-bottom:8px; } .gd-row b{ flex:0 0 76px; } .gd-row span{ opacity:.8; }
   .gd-h{ font-weight:800; font-size:13.5px; margin:12px 0 8px; } .gd-spot{ display:flex; gap:10px; align-items:center; margin-bottom:8px; } .gd-spot b{ font-size:13px; }
 
+  .ex-seg{ display:flex; background:rgba(124,92,255,.12); border-radius:100px; padding:4px; margin:6px 0 12px; } .ex-seg span{ flex:1; text-align:center; padding:9px 0; border-radius:100px; font-size:13.5px; font-weight:800; cursor:pointer; opacity:.7; }
+  .ex-seg span.on{ background:var(--g-primary); color:#fff; opacity:1; box-shadow:0 6px 14px rgba(124,92,255,.3); }
+  .fd-price{ margin:4px 0 2px; font-size:12.5px; line-height:1.5; } .fd-price b{ font-size:14px; color:#E8731A; } .fd-price span{ opacity:.75; } .fd-price em{ font-style:normal; font-size:11px; opacity:.6; margin-left:4px; }
+  .fd-price .tier{ text-decoration:none; float:right; font-weight:800; color:#E8731A; letter-spacing:1px; } .fd-price .tier i{ font-style:normal; opacity:.25; }
+
 </style>
 </head>
 <body data-theme="light">
@@ -709,7 +714,7 @@ const RATES = {JPY:110, USD:0.73, KRW:1000, EUR:0.63, GBP:0.55};   // 1 CAD ≈ 
 function curLabel(){ return TRIP.isMexico ? "MXN" : (TRIP.cur||"CAD"); }
 function perCad(){ const c = curLabel(); return c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : (RATES[c]||0)); }
 function cadOf(x){ const r = perCad(); return r ? Math.round((+x||0)/r) : 0; }
-function curSym(){ const c = curLabel(); return ({JPY:"¥",KRW:"₩",EUR:"€",GBP:"£"})[c] || "$"; }
+function curSym(){ const c = curLabel(); return ({JPY:"¥",KRW:"₩",EUR:"€",GBP:"£",HKD:"HK$"})[c] || "$"; }
 function moneyBoth(x){ const c = curLabel(), n = Math.round(+x||0); if(c==="CAD") return `$${n} CAD`; if(!perCad()) return `${c} ${n}`; return `約 $${cadOf(n)} CAD／${curSym()}${n} ${c}`; }
 function costLine(s){ return !s.costMXN ? "免費" : moneyBoth(s.costMXN); }
 
@@ -2484,6 +2489,7 @@ function renderZoneCard(){
 const POPULAR_DEST = [
   {name:"墨西哥城", sub:"墨西哥", lat:19.4326, lng:-99.1332, tz:"America/Mexico_City", em:"🇲🇽"},
   {name:"芝加哥", sub:"美國", lat:41.8781, lng:-87.6298, tz:"America/Chicago", em:"🇺🇸"},
+  {name:"香港", sub:"中國香港", lat:22.3193, lng:114.1694, tz:"Asia/Hong_Kong", em:"🇭🇰"},
   {name:"京都", sub:"日本", lat:35.0116, lng:135.7681, tz:"Asia/Tokyo", em:"🇯🇵"},
   {name:"東京", sub:"日本", lat:35.6762, lng:139.6503, tz:"Asia/Tokyo", em:"🇯🇵"},
   {name:"大阪", sub:"日本", lat:34.6937, lng:135.5023, tz:"Asia/Tokyo", em:"🇯🇵"},
@@ -3355,7 +3361,7 @@ function builtinPoolRaw(key){
   if(key==="tokyo") return TOKYO_SPOTS.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""}));
   return CDMX_SPOTS.map((s,i)=>({id:s.id, name:s.name, es:s.es, lat:s.lat, lng:s.lng, addr:s.addr, dur:s.dur, cost:s.costMXN||0, hint:s.note||"", rank:i, far:FAR_SPOTS.includes(s.id), ticket:!!s.ticket, tag:s.tag, th:MEX_TH[s.id]||[]}));
 }
-function builtinFood(key){
+function builtinFoodRaw(key){
   if(typeof CITIES!=="undefined" && CITIES[key]) return cityFood(key);
   if(key==="chi") return CHICAGO_FOOD.map(x=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], meal:x[5], costMXN:x[6], note:x[7], addr:x[8]}));
   if(key==="tokyo") return TOKYO_FOOD.map(x=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], meal:x[5], costMXN:x[6], note:x[7], addr:x[8]}));
@@ -3574,6 +3580,8 @@ function applyPackage(){
 }
 
 function builtinPool(key){ return (typeof applyTopOrder==="function") ? applyTopOrder(key, builtinPoolRaw(key)) : builtinPoolRaw(key); }
+
+function builtinFood(key){ return (typeof applyFoodTop==="function") ? applyFoodTop(key, builtinFoodRaw(key)) : builtinFoodRaw(key); }
 
 /* ===================== 更多內置城市（人手整理；價錢同開放時間係約數，出發前請以官方資料為準）===================== */
 /* 景點格式：id, 名, 當地／英文名, lat, lng, 類型th, 費用(當地貨幣), 分鐘, 要票, 備註, 地址, 季節se, 遠 */
@@ -4042,6 +4050,9 @@ const PK_TOURS = [
   {city:"倫敦", themes:["history","art"], nights:4, pace:"mid", title:"英倫歷史之旅", tag:"皇室・博物館・古蹟"},
   {city:"紐約", themes:["art","shop"], nights:3, pace:"fast", title:"曼哈頓都會探索", tag:"地標・博物館・購物"},
   {city:"芝加哥", themes:["art","history"], nights:3, pace:"mid", title:"建築之都藝術之旅", tag:"建築・博物館・湖畔"},
+  {city:"香港", themes:["food","shop"], nights:2, pace:"mid", title:"港式美食購物之旅", tag:"茶記・點心・夜市"},
+  {city:"香港", themes:["history","art"], nights:3, pace:"mid", title:"東西薈萃文化之旅", tag:"廟宇・大館・故宮"},
+  {city:"香港", themes:["family","nature"], nights:4, pace:"relax", title:"親子歡樂遊", tag:"迪士尼・海洋公園・山頂"},
   {city:"墨西哥城", themes:["history","food"], nights:4, pace:"mid", title:"探索古文明", tag:"金字塔・市集・墨西哥菜"}
 ];
 const TOUR_BG = ["linear-gradient(135deg,#7C5CFF,#FF5FA2)","linear-gradient(135deg,#FF9A3C,#FF5FA2)","linear-gradient(135deg,#2BB6A8,#5B8CFF)","linear-gradient(135deg,#5B8CFF,#7C5CFF)"];
@@ -4244,8 +4255,172 @@ let TOP10 = {
     "國家宮",
     "獨立天使紀念碑"
    ]
+  },
+  "hk": {
+   "top": [
+    "hk_peak",
+    "hk_disney",
+    "hk_ocean",
+    "hk_palace",
+    "hk_buddha",
+    "hk_wheel",
+    "hk_ferry",
+    "hk_avenue",
+    "hk_templest",
+    "hk_manmo"
+   ],
+   "unmatched": [
+    "海洋公園纜車（已併入海洋公園）"
+   ]
   }
- }
+ },
+ "restaurants": {
+  "chi": [
+   "aucheval",
+   "goat",
+   "portillos",
+   "wildberry",
+   "malnatis",
+   "giordanos",
+   "pequods",
+   "alsbeef",
+   "loumitchell",
+   "gibsons"
+  ],
+  "kyoto": [
+   "ky_yudofu",
+   "ky_katsu",
+   "ky_kaiseki",
+   "ky_ramen",
+   "ky_izuju",
+   "ky_pontodin",
+   "ky_omen",
+   "ky_tsujiri",
+   "ky_arabica",
+   "ky_smart"
+  ],
+  "tokyo": [
+   "ichiran",
+   "sushizanmai",
+   "daikoku",
+   "maisen",
+   "gonpachi",
+   "omoidedin",
+   "tsukijiegg",
+   "ramenst",
+   "ameyoko",
+   "eggsn"
+  ],
+  "osaka": [
+   "os_kani",
+   "os_daruma",
+   "os_mizuno",
+   "os_takowana",
+   "os_hozenjid",
+   "os_tsuruhashi",
+   "os_kitashin",
+   "os_ichiran",
+   "os_gyoza",
+   "os_kuromonb"
+  ],
+  "seoul": [
+   "sl_tosok",
+   "sl_kyoja",
+   "sl_hadong",
+   "sl_gwangjangf",
+   "sl_maple",
+   "sl_jang",
+   "sl_bbq",
+   "sl_chicken",
+   "sl_pocha",
+   "sl_isaac"
+  ],
+  "nyc": [
+   "ny_katz",
+   "ny_luger",
+   "ny_russ",
+   "ny_joesh",
+   "ny_nomwah",
+   "ny_joes",
+   "ny_grim",
+   "ny_shack",
+   "ny_bagel",
+   "ny_levain"
+  ],
+  "paris": [
+   "pa_procope",
+   "pa_chartier",
+   "pa_entrec",
+   "pa_bouillon",
+   "pa_flore",
+   "pa_janou",
+   "pa_breizh",
+   "pa_falafel",
+   "pa_dpdi",
+   "pa_enfants"
+  ],
+  "london": [
+   "ld_rules",
+   "ld_dishoom",
+   "ld_padella",
+   "ld_bao",
+   "ld_flat",
+   "ld_poppies",
+   "ld_boroughf",
+   "ld_churchill",
+   "ld_beigel",
+   "ld_regency"
+  ],
+  "mex": [
+   "rosetta",
+   "tacuba",
+   "mroma",
+   "coyomkt",
+   "moro"
+  ],
+  "hk": [
+   "hk_timho",
+   "hk_lung",
+   "hk_duddell",
+   "hk_mak",
+   "hk_kams",
+   "hk_kaukee",
+   "hk_lanfong",
+   "hk_australia",
+   "hk_mido",
+   "hk_temple"
+  ]
+ },
+ "prices": {
+  "ky_yudofu": 4500
+ },
+ "restaurant_unmatched": {
+  "mex": [
+   "Contramar",
+   "Pujol",
+   "El Cardenal"
+  ],
+  "kyoto": [
+   "Kikunoi Honten",
+   "Menya Inoichi"
+  ],
+  "chi": [
+   "Avec",
+   "The Gage"
+  ],
+  "paris": [
+   "Grand Café Capucines",
+   "L'Escargot Montorgueil"
+  ]
+ },
+ "price_note": "價位＝每人大約消費（當地貨幣），參考 Tripadvisor 價位等級、Trip.com、Tabelog、Time Out 等；$ 等級按每人換算 CAD：<12 $、<30 $$、<65 $$$、其餘 $$$$",
+ "restaurant_sources": [
+  "Tripadvisor",
+  "Trip.com Trip.Best",
+  "Tabelog",
+  "Time Out",
+  "OpenTable"
+ ]
 };
 
 (function(){ try{ const c = JSON.parse(localStorage.getItem(TOP10_LS)||"null"); if(c && c.cities && c.updated > TOP10.updated) TOP10 = c; }catch(e){} })();
@@ -4269,6 +4444,18 @@ async function loadTop10(){
 }
 setTimeout(loadTop10, 1500);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) loadTop10(); });
+
+/* ----- 餐廳：排名 + 價位 ----- */
+function foodTopList(key){ const t = TOP10.restaurants && TOP10.restaurants[key]; return t || []; }
+function applyFoodTop(key, list){
+  const t = foodTopList(key), pr = TOP10.prices || {};
+  const pos = id=>{ const i = t.indexOf(id); return i<0 ? 999 : i; };
+  return list.map((f,i)=>({f,i})).sort((a,b)=>pos(a.f.id)-pos(b.f.id) || a.i-b.i).map(o=>{ const f = o.f, r = t.indexOf(f.id)+1; return {...f, costMXN:(pr[f.id]!=null ? pr[f.id] : f.costMXN), top:r||undefined}; });
+}
+function priceTier(key, n){
+  const c = DEST_DATA[key].cur, r = c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : RATES[c]), cad = r ? n/r : 0;
+  return cad<12 ? 1 : cad<30 ? 2 : cad<65 ? 3 : 4;
+}
 
 /* ===================== 智能層：相片浮水印 / 交通資訊 / 下一步倒數 / 小助手 ===================== */
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} }
@@ -4516,6 +4703,71 @@ function renderChatModal(){
     <div class="chat-quick">${CHAT_QUICK.map(q=>`<span class="chip" onclick="chatSend('${q}')">${q}</span>`).join("")}</div>
     <div class="chat-in"><input id="chat-in" placeholder="問我任何行程問題…" onkeydown="if(event.key==='Enter'){chatSend()}"><button class="btn btn-primary btn-sm" onclick="chatSend()">送出</button></div>`, "closeAssistant()", 86, 86);
 }
+
+/* ===================== 香港（內置城市，HKD）===================== */
+RATES.HKD = 5.7;   // 1 CAD ≈ 5.7 HKD（約數）
+CUR_SYM.HKD = "HK$";
+CITIES.hk = { name:"香港", cur:"HKD", center:[22.3193,114.1694], r:32, taxi:[29,10.5], transit:km=>Math.min(25, Math.round(5+1.2*km)), farN:n=>n>=6?2:n>=4?1:0,
+  spots:[
+   ["hk_peak","太平山頂（山頂纜車）","Victoria Peak & Peak Tram",22.2759,114.1455,["nature","family"],88,150,1,"香港經典夜景；山頂纜車建議網上預約，日落前上山（約數）","The Peak, Hong Kong"],
+   ["hk_ferry","天星小輪","Star Ferry",22.2934,114.1683,["history","family"],6,30,0,"尖沙咀搭到中環，維港靚景，平到笑（約數）","Star Ferry Pier, Tsim Sha Tsui"],
+   ["hk_avenue","星光大道同幻彩詠香江","Avenue of Stars & Symphony of Lights",22.2936,114.1744,["family"],0,75,0,"尖沙咀海濱，晚上 8 點燈光音樂匯演","Tsim Sha Tsui Promenade"],
+   ["hk_palace","香港故宮文化博物館","Hong Kong Palace Museum",22.3013,114.1590,["art","history"],60,180,1,"北京故宮珍藏，建議預約（約數）","8 Museum Dr, West Kowloon"],
+   ["hk_mplus","M+ 博物館","M+ Museum",22.3017,114.1576,["art"],130,150,1,"亞洲視覺文化博物館，外牆夜間燈光（約數）","38 Museum Dr, West Kowloon"],
+   ["hk_wheel","香港摩天輪","Hong Kong Observation Wheel",22.2847,114.1618,["family"],25,30,0,"中環海濱，單程約 15 分鐘（約數）","33 Man Kwong St, Central"],
+   ["hk_templest","廟街夜市","Temple Street Night Market",22.3055,114.1716,["shop","food"],0,120,0,"夜市、算命檔同煲仔飯；晚上 7 點後最旺","Temple St, Yau Ma Tei"],
+   ["hk_ladies","女人街","Ladies' Market",22.3193,114.1718,["shop"],0,90,0,"旺角平價衫褲手信，記得講價","Tung Choi St, Mong Kok"],
+   ["hk_manmo","文武廟同荷李活道","Man Mo Temple & Hollywood Road",22.2839,114.1503,["history"],0,60,0,"百年道教廟，螺旋香塔；附近古董街","124-126 Hollywood Rd, Sheung Wan"],
+   ["hk_taikwun","大館","Tai Kwun",22.2813,114.1537,["history","art"],0,120,0,"前中區警署古蹟活化，免費入場","10 Hollywood Rd, Central"],
+   ["hk_lkf","蘭桂坊","Lan Kwai Fong",22.2812,114.1556,["food"],0,120,0,"夜生活區，酒吧同餐廳集中","Lan Kwai Fong, Central"],
+   ["hk_escal","中環半山扶手電梯同 SOHO","Central–Mid-Levels Escalator & SoHo",22.2838,114.1546,["family"],0,60,0,"全球最長戶外扶手電梯，沿途食肆多","Cochrane St, Central"],
+   ["hk_sky100","天際 100 香港觀景台","Sky100",22.3030,114.1598,["family"],225,90,1,"ICC 100 樓，360 度維港景（約數）","1 Austin Rd W, Kowloon"],
+   ["hk_wts","黃大仙祠","Wong Tai Sin Temple",22.3420,114.1939,["history"],0,75,0,"香港最香火旺盛廟宇之一","2 Chuk Yuen Village, Wong Tai Sin"],
+   ["hk_chilin","志蓮淨苑同南蓮園池","Chi Lin Nunnery & Nan Lian Garden",22.3399,114.2045,["history","nature"],0,120,0,"唐代木構建築風格寺院同園林，免費","5 Chi Lin Dr, Diamond Hill"],
+   ["hk_tram","叮叮電車","Hong Kong Tram",22.2867,114.1500,["history","family"],3,45,0,"搭上層前排睇老香港街景，車費約 HK$3（約數）","Western Market, Sheung Wan"],
+   ["hk_stanley","赤柱市集","Stanley Market",22.2190,114.2120,["shop","beach"],0,150,0,"海濱市集同咖啡店，搭巴士約 40 分鐘","Stanley Market Rd, Stanley"],
+   ["hk_repulse","淺水灣","Repulse Bay",22.2370,114.1970,["beach"],0,90,0,"沙灘同海濱，可以同赤柱順遊","Repulse Bay Rd"],
+   ["hk_aberdeen","香港仔漁人碼頭","Aberdeen Fishing Village",22.2484,114.1537,["history"],0,60,0,"水上人家同舢舨遊（約數）","Aberdeen Promenade"],
+   ["hk_dragon","龍脊","Dragon's Back",22.2481,114.2380,["nature"],0,180,0,"港島最出名行山徑，可以望大浪灣；帶水同防曬","Shek O Rd, Tai Tam Country Park"],
+   ["hk_hkpark","香港公園同動植物公園","Hong Kong Park & Zoological and Botanical Gardens",22.2777,114.1620,["nature","family"],0,90,0,"免費，市區綠洲同雀鳥園","19 Cotton Tree Dr, Central"],
+   ["hk_museum","香港歷史博物館","Hong Kong Museum of History",22.3007,114.1745,["history","family"],10,150,0,"「香港故事」常設展，平價（約數）","100 Chatham Rd S, Tsim Sha Tsui"],
+   ["hk_space","香港太空館同藝術館","Space Museum & Museum of Art",22.2945,114.1720,["art","family"],10,120,0,"尖沙咀海旁，藝術館歷史悠久（約數）","10 Salisbury Rd, Tsim Sha Tsui"],
+   ["hk_kowloonpark","九龍公園","Kowloon Park",22.3009,114.1700,["nature","family"],0,60,0,"尖沙咀鬧市綠洲，有火烈鳥池","22 Austin Rd, Tsim Sha Tsui"],
+   ["hk_shamshuipo","深水埗","Sham Shui Po",22.3307,114.1622,["shop","food"],0,120,0,"鴨寮街電子、布料街同老字號小食","Apliu St, Sham Shui Po"],
+   ["hk_harbourcity","海港城同廣東道","Harbour City & Canton Road",22.2957,114.1682,["shop"],0,150,0,"尖沙咀大型商場，名牌同潮流","3-27 Canton Rd, Tsim Sha Tsui"],
+   ["hk_cwb","銅鑼灣","Causeway Bay",22.2780,114.1830,["shop","food"],0,150,0,"SOGO、時代廣場同食街","Hennessy Rd, Causeway Bay"],
+   ["hk_buddha","大嶼山天壇大佛（昂坪 360）","Tian Tan Buddha & Ngong Ping 360",22.2536,113.9046,["history","nature"],240,300,1,"昂坪纜車到寶蓮禪寺，建議預約，約半日到一日（約數）","Ngong Ping, Lantau Island",null,1],
+   ["hk_disney","香港迪士尼樂園","Hong Kong Disneyland",22.3129,114.0413,["family"],650,480,1,"冰雪奇緣世界；建議網上買票同預約（約數）","Lantau Island",null,1],
+   ["hk_ocean","海洋公園","Ocean Park Hong Kong",22.2466,114.1757,["family"],500,480,1,"海洋館、纜車同機動遊戲，建議網上買票（約數）","Aberdeen, Hong Kong Island",null,1],
+   ["hk_cheung","長洲","Cheung Chau",22.2100,114.0290,["beach","food"],16,300,0,"中環碼頭搭渡輪約 1 小時，平靜離島、魚蛋同海鮮（約數）","Cheung Chau",null,1],
+   ["hk_macau","澳門一日遊","Macau Day Trip",22.1987,113.5439,["history","food","shop"],350,540,0,"噴射船約 1 小時，需要帶證件；世遺歷史城區同葡撻（約數）","Macau",null,1]
+  ],
+  food:[
+   ["hk_lanfong","蘭芳園 絲襪奶茶","Lan Fong Yuen",22.2831,114.1545,"breakfast",50,"絲襪奶茶同豬扒包，經典茶記早餐","2 Gage St, Central"],
+   ["hk_australia","澳洲牛奶公司","Australia Dairy Company",22.3061,114.1716,"breakfast",55,"炒蛋多士同燉奶，出名快同兇，要排隊","47-49 Parkes St, Jordan"],
+   ["hk_mido","美都餐室","Mido Cafe",22.3070,114.1708,"breakfast",70,"老香港冰室，焗豬扒飯同奶茶","63 Temple St, Yau Ma Tei"],
+   ["hk_mak","麥奀雲吞麵","Mak's Noodle",22.2828,114.1547,"lunch",70,"雲吞細細粒但爽口，湯底鮮（約數）","77 Wellington St, Central"],
+   ["hk_timho","添好運點心","Tim Ho Wan",22.3305,114.1631,"lunch",120,"米芝蓮點心，酥皮焗叉燒包必食；要排隊","9-11 Fuk Wing St, Sham Shui Po"],
+   ["hk_kaukee","九記牛腩","Kau Kee Restaurant",22.2845,114.1541,"lunch",80,"牛腩麵老店，要排隊","21 Gough St, Central"],
+   ["hk_hohung","何洪記粥麵專家","Ho Hung Kee",22.2778,114.1834,"lunch",90,"銅鑼灣雲吞麵，米芝蓮推介","Hysan Place, Causeway Bay"],
+   ["hk_duddell","都爹利會館 點心午餐","Duddell's",22.2806,114.1569,"lunch",488,"米芝蓮一星，藝術感粵菜，行政午餐約 HK$488（約數）","1 Duddell St, Central"],
+   ["hk_kams","甘牌燒鵝","Kam's Roast Goose",22.2775,114.1730,"dinner",150,"米芝蓮燒鵝，灣仔分店（約數）","226 Hennessy Rd, Wan Chai"],
+   ["hk_temple","廟街 煲仔飯同小炒","Temple Street Dai Pai Dong",22.3070,114.1712,"dinner",100,"夜市大排檔，煲仔飯同海鮮小炒（約數）","Temple St, Yau Ma Tei"],
+   ["hk_saikung","西貢海鮮街","Sai Kung Seafood Street",22.3818,114.2700,"dinner",350,"街市買海鮮，拎去酒樓加工，按重量計價（約數）","Market St, Sai Kung"],
+   ["hk_lung","龍景軒","Lung King Heen",22.2852,114.1588,"dinner",700,"四季酒店，三星米芝蓮粵菜；點心由約 HK$700 起（約數）","8 Finance St, Central"],
+   ["hk_sing","勝香園","Sing Heung Yuen",22.2830,114.1549,"breakfast",40,"中環街頭老字號，蕃茄湯通粉、牛油多士","2 Mee Lun St, Central"],
+   ["hk_taicheong","泰昌餅家 蛋撻","Tai Cheong Bakery",22.2830,114.1543,"snack",20,"酥皮蛋撻，中環老字號（約數）","35 Lyndhurst Terrace, Central"]
+  ]};
+DEST_DATA.hk = {name:CITIES.hk.name, cur:CITIES.hk.cur, farN:CITIES.hk.farN};
+Object.assign(WIKI_T, {
+  hk_peak:"Victoria Peak", hk_ferry:"Star Ferry", hk_avenue:"Avenue of Stars, Hong Kong", hk_palace:"Hong Kong Palace Museum", hk_mplus:"M+ (museum)",
+  hk_wheel:"Hong Kong Observation Wheel", hk_templest:"Temple Street, Hong Kong", hk_ladies:"Ladies' Market", hk_manmo:"Man Mo Temple, Hong Kong",
+  hk_taikwun:"Tai Kwun", hk_lkf:"Lan Kwai Fong", hk_escal:"Central–Mid-Levels escalators", hk_sky100:"Sky100", hk_wts:"Wong Tai Sin Temple",
+  hk_chilin:"Chi Lin Nunnery", hk_tram:"Hong Kong Tramways", hk_stanley:"Stanley, Hong Kong", hk_repulse:"Repulse Bay", hk_aberdeen:"Aberdeen, Hong Kong",
+  hk_dragon:"Dragon's Back (Hong Kong)", hk_hkpark:"Hong Kong Park", hk_museum:"Hong Kong Museum of History", hk_space:"Hong Kong Space Museum",
+  hk_kowloonpark:"Kowloon Park", hk_shamshuipo:"Sham Shui Po", hk_harbourcity:"Harbour City", hk_cwb:"Causeway Bay", hk_buddha:"Tian Tan Buddha",
+  hk_disney:"Hong Kong Disneyland", hk_ocean:"Ocean Park Hong Kong", hk_cheung:"Cheung Chau", hk_macau:"Macau"
+});
 
 /* ===================== 跟團（行程當日，app 做你嘅領隊）===================== */
 // 墨西哥城時間（2022年起墨西哥城冇夏令時間，3月係 UTC-6）；真實模式用你部機嘅時鐘轉換，示範模式用你自己揀嘅時間
@@ -4870,13 +5122,23 @@ function exFmt(n, key){
   const c = DEST_DATA[key].cur, r = c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : RATES[c]);
   return c==="CAD" ? `約 $${Math.round(n)} CAD` : `約 $${Math.round(n/r)} CAD／${(CUR_SYM[c]||"$")}${Math.round(n).toLocaleString()} ${c}`;
 }
+function exPriceHtml(n, key){
+  if(!n) return `<div class="fd-price"><b>免費</b></div>`;
+  const tier = priceTier(key, n), t = "$".repeat(tier) + `<i>${"$".repeat(4-tier)}</i>`;
+  const c = DEST_DATA[key].cur, r = c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : RATES[c]);
+  const local = c==="CAD" ? "" : ` <span>／ ${(CUR_SYM[c]||"$")}${Math.round(n).toLocaleString()} ${c}</span>`;
+  return `<div class="fd-price"><b>💰 約 $${Math.round(n/r)} CAD</b>${local}<em>每人</em><u class="tier">${t}</u></div>`;
+}
 function exCanAdd(key){ return !!state.activeTripId && builtinKey(TRIP.dest)===key; }
 function exMapUrl(x){ return gmapsDirUrl(x.lat, x.lng, x.name, x.addr||""); }
 function exOpenMap(kind, id, k){
   k = k || exKey(); const x = (kind==="f" ? builtinFood(k) : builtinPool(k)).find(y=>y.id===id); if(!x) return;
   window.open(exMapUrl(x), "_blank", "noopener");
 }
-function exPickCity(k){ state.exCity = k; state.exTheme = null; render(); }
+function exPickCity(k){ state.exCity = k; state.exTheme = null; state.exMeal = null; state.exTier = null; render(); }
+function exTab(t){ state.exTabSel = t; render(); }
+function exPickMeal(m){ state.exMeal = (state.exMeal===m) ? null : m; render(); }
+function exPickTier(t){ state.exTier = (state.exTier===t) ? null : t; render(); }
 function exPickTheme(t){ state.exTheme = (state.exTheme===t) ? null : t; render(); }
 function exAddSpot(id, k){
   k = k || exKey(); const p = builtinPool(k).find(x=>x.id===id), day = curDay(); if(!p || !exCanAdd(k)) return;
@@ -4897,6 +5159,8 @@ function renderExploreScreen(){
   const poolAll = builtinPool(key), food = builtinFood(key), th = state.exTheme;
   const pool = th ? poolAll.filter(x=>(x.th||[]).includes(th)) : poolAll;
   const themeSet = [...new Set(poolAll.flatMap(x=>x.th||[]))].filter(t=>THEMES[t]);
+  const tabSel = state.exTabSel || "s";
+  const foodShown = food.filter(f=>(!state.exMeal || f.meal===state.exMeal) && (!state.exTier || priceTier(key,f.costMXN)===state.exTier));
   const themeChips = `<div class="ex-chips"><span class="chip ${!th?"selected":""}" onclick="exPickTheme(null)">全部 ${poolAll.length}</span>${themeSet.map(t=>`<span class="chip ${th===t?"selected":""}" onclick="exPickTheme('${t}')">${THEMES[t].em} ${THEMES[t].l}</span>`).join("")}</div>`;
   const chips = cities.map(c=>`<span class="chip ${c.key===key?"selected":""}" onclick="exPickCity('${c.key}')">${c.d.em} ${esc(c.d.name)}</span>`).join("");
   const spotCard = (x, key)=>{
@@ -4915,10 +5179,11 @@ function renderExploreScreen(){
       </div></div>`;
   };
   const foodCard = (f, key)=>{ const add = exCanAdd(key); return `<div class="card explore-card">
-      ${thumbHtml({wiki:undefined, lat:f.lat, lng:f.lng, em:"🍽", type:"meal"},"lg")}
+      ${thumbHtml({wiki:undefined, lat:f.lat, lng:f.lng, em:({breakfast:"🥐",lunch:"🍜",dinner:"🍽",snack:"🍡"})[f.meal]||"🍽", type:"meal"},"lg")}
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13.5px;">${esc(f.name)}</div>
-        <div class="muted" style="font-size:11.5px;margin-top:2px;">${MEAL_LABEL[f.meal]} · ${exFmt(f.costMXN,key)}</div>
+        ${exPriceHtml(f.costMXN,key)}
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${f.top?`<b style="color:#E8A317">🏆 No.${f.top}</b> · `:""}${MEAL_LABEL[f.meal]}</div>
         <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(f.note||"")}</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           ${add?`<button class="btn btn-outline btn-sm" style="flex:1" onclick="exAddFood('${f.id}','${key}')">加入行程</button>`:""}
@@ -4938,15 +5203,15 @@ function renderExploreScreen(){
     ${exGuideHtml(key)}
     <h2 class="section-title">📍 所有內置景點</h2>
     <p class="muted" style="font-size:12px;margin:8px 0;">價錢係約數，出發前請確認。${d.em} ${esc(d.name)}：${poolAll.length} 個景點、${food.length} 間餐廳。</p>
-    ${themeChips}
     ${add ? `<div class="field"><label class="field-label">加入到邊一日？</label>
       <select onchange="setState({activeDay:+this.value})">${state.planDays.map((dd,i)=>`<option value="${i}" ${i===state.activeDay?'selected':''}>${dd.date}</option>`).join("")}</select></div>`
       : `<div class="card" style="padding:14px;margin-bottom:10px;"><div class="muted" style="font-size:12.5px;">${state.activeTripId?`你而家嘅旅程係 ${esc(TRIP.dest.name)}，所以呢度只可以睇位置。`:"揀咗目的地之後，就可以一撳加入行程。"}</div><button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="exNewTrip('${key}')">✨ 用 ${esc(d.name)} 開新旅程</button></div>`}
-    <h3 class="section-title" style="font-size:15px;">景點</h3>
-    ${pool.map(x=>spotCard(x,key)).join("")}
-    <h3 class="section-title" style="font-size:15px;">餐廳建議</h3>
-    <p class="muted" style="font-size:11.5px;margin-top:0;">參考資料：營業時間、價錢同位置請出發前自己再確認。</p>
-    ${food.map(f=>foodCard(f,key)).join("")}
+    <div class="ex-seg"><span class="${tabSel==="s"?"on":""}" onclick="exTab('s')">📍 景點 ${poolAll.length}</span><span class="${tabSel==="f"?"on":""}" onclick="exTab('f')">🍽 餐廳 ${food.length}</span></div>
+    ${tabSel==="s" ? `${themeChips}${pool.map(x=>spotCard(x,key)).join("")}` : `
+      <div class="muted" style="font-size:11.5px;margin:2px 2px 8px;">💰 價位＝每人大約消費，$＝平、$$$$＝貴。綜合 ${esc((TOP10.restaurant_sources||[]).join("、"))} · 更新 ${esc(TOP10.updated||"")}</div>
+      <div class="ex-chips">${[["breakfast","🥐 早餐"],["lunch","🍜 午餐"],["dinner","🍽 晚餐"],["snack","🍡 小食"]].map(([m,l])=>`<span class="chip ${state.exMeal===m?"selected":""}" onclick="exPickMeal('${m}')">${l}</span>`).join("")}</div>
+      <div class="ex-chips">${[[1,"$ 平"],[2,"$$"],[3,"$$$"],[4,"$$$$ 貴"]].map(([t,l])=>`<span class="chip ${state.exTier===t?"selected":""}" onclick="exPickTier(${t})">${l}</span>`).join("")}</div>
+      ${foodShown.length ? foodShown.map(f=>foodCard(f,key)).join("") : `<div class="stop-empty" style="margin:10px 0;">呢個組合暫時冇餐廳，試下改篩選</div>`}`}
     </div>
   </div>
   ${renderTabBar()}`;
@@ -5095,6 +5360,7 @@ function exportOffline(){
 
 let EX_CARDS = null;
 const CITY_GUIDE = {
+  hk:{best:"10–12 月同 3–4 月（涼爽乾爽）；夏天悶熱多颱風", go:"用八達通（Octopus，手機都得）搭地鐵、巴士、電車同渡輪", tip:"山頂纜車同迪士尼建議預早網上買票；行山記得帶水；茶記同點心高峰期要排隊"},
   mex:{best:"3–5 月同 10–11 月（乾爽季節）", go:"Uber／DiDi 好平，地鐵單程票價錢低；晚上盡量叫車", tip:"城市海拔約 2,240 米，first day 行慢啲；飲樽裝水"},
   tokyo:{best:"3–4 月櫻花、10–11 月紅葉", go:"用 Suica／PASMO 交通卡搭地鐵同 JR，好方便", tip:"熱門展館同展望台建議預早網上訂票；多數店舖唔使俾小費"},
   chi:{best:"5–9 月（夏天最舒服）；冬天好凍", go:"CTA 地鐵（L 線）可以用 Ventra 或感應卡；市中心好多景點行到", tip:"建築遊船同博物館假日人多，建議預約；冬天注意防寒"},
@@ -5114,8 +5380,8 @@ function exGuideHtml(key){
     <div class="gd-row"><b>💡 小提醒</b><span>${g.tip}</span></div>
     <div class="gd-h">🏆 必去 Top ${pool.length}</div><div class="muted" style="font-size:11px;margin:-4px 0 8px;">綜合 ${esc((TOP10.sources||[]).join("、"))} · 更新 ${esc(TOP10.updated||"")}</div>
     ${pool.map((x,i)=>`<div class="gd-spot">${thumbOfSpot(x,"sm")}<div><b>${i+1}. ${esc(x.name)}${x.far?" · 一日遊":""}</b><div class="muted" style="font-size:11.5px;">${esc(x.hint||"")}</div></div></div>`).join("")}
-    <div class="gd-h">必食推介</div>
-    <div class="muted" style="font-size:12.5px;line-height:1.7;">${food.map(f=>"🍽 "+esc(f.name)).join("　")}</div>
+    <div class="gd-h">🍽 必食推介</div>
+    ${food.map((f,i)=>`<div class="gd-row" style="margin-bottom:6px;"><b style="flex:0 0 auto;">${i+1}. ${esc(f.name)}</b></div>${exPriceHtml(f.costMXN,key)}`).join("")}
     <p class="muted" style="font-size:11px;margin:10px 0 0;">攻略係一般參考，交通同票價出發前請再確認。</p>
   </div>`;
 }

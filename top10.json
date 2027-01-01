@@ -160,6 +160,170 @@
     "國家宮",
     "獨立天使紀念碑"
    ]
+  },
+  "hk": {
+   "top": [
+    "hk_peak",
+    "hk_disney",
+    "hk_ocean",
+    "hk_palace",
+    "hk_buddha",
+    "hk_wheel",
+    "hk_ferry",
+    "hk_avenue",
+    "hk_templest",
+    "hk_manmo"
+   ],
+   "unmatched": [
+    "海洋公園纜車（已併入海洋公園）"
+   ]
   }
- }
+ },
+ "restaurants": {
+  "chi": [
+   "aucheval",
+   "goat",
+   "portillos",
+   "wildberry",
+   "malnatis",
+   "giordanos",
+   "pequods",
+   "alsbeef",
+   "loumitchell",
+   "gibsons"
+  ],
+  "kyoto": [
+   "ky_yudofu",
+   "ky_katsu",
+   "ky_kaiseki",
+   "ky_ramen",
+   "ky_izuju",
+   "ky_pontodin",
+   "ky_omen",
+   "ky_tsujiri",
+   "ky_arabica",
+   "ky_smart"
+  ],
+  "tokyo": [
+   "ichiran",
+   "sushizanmai",
+   "daikoku",
+   "maisen",
+   "gonpachi",
+   "omoidedin",
+   "tsukijiegg",
+   "ramenst",
+   "ameyoko",
+   "eggsn"
+  ],
+  "osaka": [
+   "os_kani",
+   "os_daruma",
+   "os_mizuno",
+   "os_takowana",
+   "os_hozenjid",
+   "os_tsuruhashi",
+   "os_kitashin",
+   "os_ichiran",
+   "os_gyoza",
+   "os_kuromonb"
+  ],
+  "seoul": [
+   "sl_tosok",
+   "sl_kyoja",
+   "sl_hadong",
+   "sl_gwangjangf",
+   "sl_maple",
+   "sl_jang",
+   "sl_bbq",
+   "sl_chicken",
+   "sl_pocha",
+   "sl_isaac"
+  ],
+  "nyc": [
+   "ny_katz",
+   "ny_luger",
+   "ny_russ",
+   "ny_joesh",
+   "ny_nomwah",
+   "ny_joes",
+   "ny_grim",
+   "ny_shack",
+   "ny_bagel",
+   "ny_levain"
+  ],
+  "paris": [
+   "pa_procope",
+   "pa_chartier",
+   "pa_entrec",
+   "pa_bouillon",
+   "pa_flore",
+   "pa_janou",
+   "pa_breizh",
+   "pa_falafel",
+   "pa_dpdi",
+   "pa_enfants"
+  ],
+  "london": [
+   "ld_rules",
+   "ld_dishoom",
+   "ld_padella",
+   "ld_bao",
+   "ld_flat",
+   "ld_poppies",
+   "ld_boroughf",
+   "ld_churchill",
+   "ld_beigel",
+   "ld_regency"
+  ],
+  "mex": [
+   "rosetta",
+   "tacuba",
+   "mroma",
+   "coyomkt",
+   "moro"
+  ],
+  "hk": [
+   "hk_timho",
+   "hk_lung",
+   "hk_duddell",
+   "hk_mak",
+   "hk_kams",
+   "hk_kaukee",
+   "hk_lanfong",
+   "hk_australia",
+   "hk_mido",
+   "hk_temple"
+  ]
+ },
+ "prices": {
+  "ky_yudofu": 4500
+ },
+ "restaurant_unmatched": {
+  "mex": [
+   "Contramar",
+   "Pujol",
+   "El Cardenal"
+  ],
+  "kyoto": [
+   "Kikunoi Honten",
+   "Menya Inoichi"
+  ],
+  "chi": [
+   "Avec",
+   "The Gage"
+  ],
+  "paris": [
+   "Grand Café Capucines",
+   "L'Escargot Montorgueil"
+  ]
+ },
+ "price_note": "價位＝每人大約消費（當地貨幣），參考 Tripadvisor 價位等級、Trip.com、Tabelog、Time Out 等；$ 等級按每人換算 CAD：<12 $、<30 $$、<65 $$$、其餘 $$$$",
+ "restaurant_sources": [
+  "Tripadvisor",
+  "Trip.com Trip.Best",
+  "Tabelog",
+  "Time Out",
+  "OpenTable"
+ ]
 }
