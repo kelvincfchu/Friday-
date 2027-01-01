@@ -2191,7 +2191,7 @@ function planFnBar(day){
   return `<div class="pfn-row">
     ${fn("＋","新增","setState({addMenu:true})")}
     ${fn("✨","一鍵順路","optimizeDay()", optCount<2)}
-    ${TRIP.isMexico ? fn("🧩","按區重排","openZoneModal()") : ""}
+    ${zonesNow().length ? fn("🧩","按區重排","openZoneModal()") : ""}
     ${fn("💸","分賬","openSplit()")}
     ${fn("💰","預算","setState({advModal:{sec:'budget'}})")}
     ${fn("🤖","小助手","openAssistant()")}
@@ -2337,7 +2337,7 @@ function placeSearchHtml(m){
 }
 
 /* ===================== 分區（墨西哥城好大，一日盡量留喺同一區）===================== */
-const ZONES = [
+const ZONES_MEX = [
   {id:"centro", name:"市中心", lat:19.4335, lng:-99.1335, color:"#FF7A45"},
   {id:"roma",   name:"羅馬·康德薩", lat:19.4126, lng:-99.1640, color:"#12B5B0"},
   {id:"chapu",  name:"查普爾特佩克·波蘭科", lat:19.4250, lng:-99.1850, color:"#7C5CFF"},
@@ -2345,11 +2345,25 @@ const ZONES = [
   {id:"xochi",  name:"霍奇米爾科", lat:19.2825, lng:-99.1030, color:"#2DB36B"},
   {id:"teo",    name:"特奧蒂瓦坎（郊外）", lat:19.6925, lng:-98.8438, color:"#C9951A"}
 ];
-function zoneById(id){ return ZONES.find(z=>z.id===id); }
+const _Z = (arr)=>arr.map((a,i)=>({id:a[0], name:a[1], lat:a[2], lng:a[3], color:["#FF7A45","#12B5B0","#7C5CFF","#FF4F8B","#2DB36B","#C9951A","#2E86FF"][i%7]}));
+const ZONES_BY = {
+  mex: ZONES_MEX,
+  chi: _Z([["loop","市中心 Loop",41.8819,-87.6278],["mile","豪華一英里·河北",41.8950,-87.6240],["lincoln","林肯公園·湖景",41.9230,-87.6350],["museum","博物館園區·南環",41.8650,-87.6170],["hyde","海德公園",41.7943,-87.5907]]),
+  kyoto: _Z([["higashi","東山（清水寺·祇園）",34.9985,135.7800],["arashi","嵐山",35.0094,135.6668],["fushimi","伏見·南部",34.9671,135.7727],["center","市中心（錦市場·二條）",35.0050,135.7600],["kita","北山（金閣寺）",35.0394,135.7292]]),
+  tokyo: _Z([["asakusa","淺草·上野",35.7148,139.7967],["shinjuku","新宿",35.6938,139.7034],["shibuya","澀谷·原宿",35.6640,139.7010],["ginza","銀座·東京站",35.6717,139.7640],["odaiba","台場·豐洲",35.6290,139.7790],["sky","晴空塔·押上",35.7101,139.8107]]),
+  osaka: _Z([["namba","難波·道頓堀",34.6687,135.5013],["umeda","梅田·北區",34.7055,135.4983],["castle","大阪城",34.6873,135.5262],["tennoji","天王寺·新世界",34.6525,135.5063],["usj","環球影城·港區",34.6654,135.4323]]),
+  seoul: _Z([["myeong","明洞·南山",37.5636,126.9850],["palace","景福宮·北村·仁寺洞",37.5796,126.9770],["hongdae","弘大·麻浦",37.5563,126.9236],["gangnam","江南·蠶室",37.5172,127.0473],["dongdae","東大門",37.5711,127.0095]]),
+  nyc: _Z([["midtown","中城·時代廣場",40.7580,-73.9855],["down","下城·金融區",40.7075,-74.0113],["cp","中央公園·上西城",40.7829,-73.9654],["bk","布魯克林",40.6950,-73.9900],["village","格林威治村·蘇豪",40.7296,-74.0000]]),
+  paris: _Z([["eiffel","鐵塔·第七區",48.8584,2.2945],["louvre","羅浮宮·市中心",48.8606,2.3376],["latin","聖母院·拉丁區",48.8530,2.3499],["montmartre","蒙馬特",48.8867,2.3431],["champs","香榭麗舍·凱旋門",48.8738,2.2950],["versailles","凡爾賽（郊外）",48.8049,2.1204]]),
+  london: _Z([["westmin","西敏·白金漢宮",51.5010,-0.1340],["tower","倫敦塔·塔橋",51.5081,-0.0759],["covent","大英博物館·考文特",51.5150,-0.1250],["kens","肯辛頓·海德公園",51.5010,-0.1790],["green","格林威治",51.4826,-0.0077],["windsor","溫莎（郊外）",51.4839,-0.6044]]),
+  hk: _Z([["tst","尖沙咀·油麻地",22.2980,114.1720],["mk","旺角·深水埗",22.3220,114.1690],["central","中環·上環",22.2820,114.1540],["cwb","銅鑼灣·灣仔",22.2790,114.1800],["peak","太平山頂",22.2759,114.1455],["south","赤柱·淺水灣·香港仔",22.2350,114.1900],["lantau","大嶼山（郊外）",22.2800,113.9800]])
+};
+function zonesNow(){ try{ if(!state.activeTripId) return []; const k = builtinKey(TRIP.dest); return (k && ZONES_BY[k]) || []; }catch(e){ return []; } }
+function zoneById(id){ return zonesNow().find(z=>z.id===id); }
 function zoneOf(it){
-  if(!TRIP.isMexico || !hasLoc(it)) return null;
+  if(!zonesNow().length || !hasLoc(it)) return null;
   let best = null, bd = 1e9;
-  ZONES.forEach(z=>{ const d = haversineKm(z, it); if(d<bd){ bd = d; best = z; } });
+  zonesNow().forEach(z=>{ const d = haversineKm(z, it); if(d<bd){ bd = d; best = z; } });
   return best;
 }
 const isZoneItem = it => (it.type==="spot"||it.type==="meal"||it.type==="ticket") && hasLoc(it);
@@ -2461,7 +2475,7 @@ function zoneModalApply(){ applyZonePlan(state.zoneModal.assign); }
 function renderZoneModal(){
   const zm = state.zoneModal; if(!zm) return "";
   const cnt = {}; state.planDays.forEach(d=>d.items.filter(isZoneItem).forEach(it=>{ const z = zoneOf(it); if(z) cnt[z.id] = (cnt[z.id]||0)+1; }));
-  const zs = ZONES.filter(z=>cnt[z.id]);
+  const zs = zonesNow().filter(z=>cnt[z.id]);
   const perDay = state.planDays.map((d,di)=>zs.filter(z=>zm.assign[z.id]===di).map(z=>z.name.split("（")[0]));
   return sheet("zonemodal", `
     <h2 class="section-title" style="margin-top:0;">🧩 按區安排</h2>
@@ -2479,7 +2493,7 @@ function renderZoneModal(){
     <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="closeZoneModal()">取消</button>`, "closeZoneModal()", 86, 85);
 }
 function renderZoneCard(){
-  if(!TRIP.isMexico) return "";
+  if(!zonesNow().length) return "";
   const ov = zoneOverlaps();
   const rows = state.planDays.map((d,i)=>{ const ids = dayZoneIds(d); return ids.length ? `<div class="zc-row"><b>${dayShort(i)}</b><div>${ids.map(z=>zoneChipHtml(zoneById(z))).join("")}</div></div>` : ""; }).join("");
   return `
@@ -2959,7 +2973,7 @@ function renderAdvModal(){
     ${advSecHtml("last","🏁 最後一站", last)}
     ${advSecHtml("legs","🧭 路線同時間", renderLegsCardHtml(day).replace('class="card"','class="plain"') || '<div class="muted">未有路線</div>')}
     ${advSecHtml("budget","💰 預算同花費", renderBudgetCard(day).replace('class="card"','class="plain"'))}
-    ${TRIP.isMexico ? advSecHtml("zones","🧩 區域安排", renderZoneCard().replace('class="card"','class="plain"')) : ""}
+    ${zonesNow().length ? advSecHtml("zones","🧩 區域安排", renderZoneCard().replace('class="card"','class="plain"')) : ""}
     <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px;" onclick="closeAdv()">關閉</button>`;
   return sheet("adv", inner, "closeAdv()", 86, 70);
 }
