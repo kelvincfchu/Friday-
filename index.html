@@ -663,6 +663,17 @@
   .sp-body{ min-width:0; flex:1; } .sp-body b{ font-size:14.5px; } .sp-meta{ font-size:12px; opacity:.75; margin-top:3px; } .sp-hint{ font-size:12px; opacity:.6; margin-top:3px; line-height:1.5; }
   .sp-far{ font-style:normal; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:100px; background:rgba(255,154,60,.18); color:#D9731A; vertical-align:middle; }
 
+  /* ===== 小插圖 ===== */
+  .th{ position:relative; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; overflow:hidden; background:linear-gradient(135deg,#FFD7E6,#D9D0FF); vertical-align:middle; }
+  .th i{ font-style:normal; }
+  .th.has-img{ background:var(--ph) center/cover no-repeat; } .th.has-img i{ display:none; }
+  .th-lg{ width:58px; height:58px; border-radius:16px; font-size:26px; }
+  .th-md{ width:46px; height:46px; border-radius:14px; font-size:21px; }
+  .th-sm{ width:34px; height:34px; border-radius:11px; font-size:16px; }
+  .th-xs{ width:22px; height:22px; border-radius:7px; font-size:12px; margin:0 3px 0 6px; }
+  .sc-mid{ display:flex; align-items:center; gap:8px; margin:6px 0 2px; } .sc-mid .sc-title{ margin:0; min-width:0; }
+  .pk-day span{ line-height:2; }
+
 </style>
 </head>
 <body data-theme="light">
@@ -1898,7 +1909,7 @@ function renderStopCards(day){
     const it = viewOf(raw), tl = timeLabel(it);
     return `<div class="stop-card${phClass(raw)} ${state.mapSel===raw.id?"sel":""}" data-ph="${raw.id}" style="${phStyle(raw)}" data-id="${raw.id}" data-lp="item:${raw.id}" onclick="selectStop('${raw.id}')">
       <div class="sc-top"><span class="sc-no t-${it.type}">${n}</span><span class="sc-ic">${typeIcon(it)}</span><span class="sc-time">${tl.main}</span></div>
-      <div class="sc-title">${esc(it.title)}</div>
+      <div class="sc-mid">${thumbHtml(raw,"sm")}<div class="sc-title">${esc(it.title)}</div></div>
       <div class="sc-sub">${zoneChipHtml(zoneOf(it))}${it.budgetMXN?"<br>"+moneyShort(it.budgetMXN):""}</div>
       ${raw.done ? `<span class="sc-done">✅</span>` : ""}
     </div>`;
@@ -2010,6 +2021,7 @@ function renderTimelineCard(raw, idx, day){
   <div class="tl-card${phClass(raw)}" data-ph="${raw.id}" style="${phStyle(raw)}" data-idx="${idx}" data-lp="item:${raw.id}" onclick="openDetail('${raw.id}')">
     <div class="tl-time">${tl.main}<small>${tl.sub}</small></div>
     <div class="tl-dot t-${it.type}">${typeIcon(it)}</div>
+    ${thumbHtml(raw,"md")}
     <div style="flex:1;min-width:0;">
       <div class="row-label" style="word-break:break-word;${it.done?"opacity:.6;":""}">${esc(it.title)}${badges.join("")}</div>
       <div class="row-sub">${sub.join(" · ")}</div>
@@ -2744,8 +2756,8 @@ function loadTrips(){
     const raw = localStorage.getItem(LS_TRIPS);
     if(raw){ const d = JSON.parse(raw); if(d){ state.activeTripId = d.activeId || null; state.trips = Array.isArray(d.others) ? d.others : []; return; } }
   }catch(e){}
-  state.activeTripId = "t1"; state.trips = [];   // 舊版只有一個旅程：直接當作第一個旅程
-  if(!TRIP.created) TRIP.created = 1;
+  if(typeof LEGACY_DATA!=="undefined" && LEGACY_DATA){ state.activeTripId = "t1"; state.trips = []; if(!TRIP.created) TRIP.created = 1; }   // 舊版只有一個旅程：直接當作第一個旅程
+  else { state.activeTripId = null; state.trips = []; }   // 全新用家：冇預設旅程
 }
 function allTrips(){
   const act = state.activeTripId ? [{id:state.activeTripId, trip:TRIP, planDays:state.planDays, stays:state.stays, active:true}] : [];
@@ -3413,7 +3425,7 @@ function generatePlan(pool, nDays, perDay, bkey, opts){
     const keyed = [];
     run.forEach((p,k)=>{
       const half = Math.ceil(run.length/2), t = k<half ? 540+k*70 : 840+(k-half)*70;
-      keyed.push([day.far ? 540 : t, mkItem({type:p.ticket?"ticket":"spot", title:p.name, nameEs:p.es||"", lat:p.lat, lng:p.lng, addr:p.addr||"", durMin:p.dur||null, budgetMXN:p.cost||0, hint:p.hint||"", wiki:WIKI_T[p.id]||undefined, suggested:true})]);
+      keyed.push([day.far ? 540 : t, mkItem({type:p.ticket?"ticket":"spot", title:p.name, nameEs:p.es||"", lat:p.lat, lng:p.lng, addr:p.addr||"", durMin:p.dur||null, budgetMXN:p.cost||0, hint:p.hint||"", wiki:WIKI_T[p.id]||undefined, em:(p.th&&p.th[0]&&THEMES[p.th[0]]?THEMES[p.th[0]].em:undefined), suggested:true})]);
     });
     if(mex && !day.far && run.length){
       const c = centroid(run);
@@ -3481,8 +3493,8 @@ function renderFindScreen(){
   const cards = (p.pool && p.pool.length) ? Object.keys(PK_PACES).map(k=>{
     const days = planFor(p.nights, k), cost = pkCost(days);
     return `<div class="pk-card">
-      <div class="pk-top"><div><div class="pk-title">${esc(d.name)} · ${pkLabel(p.nights)}</div><div class="pk-sub">${pkTag()}<br>${PK_PACES[k].l} · 每日約 ${PK_PACES[k].n} 個景點${cost?` · 預測 ${fmtAmtRaw(cost)}`:""}</div></div></div>
-      <div class="pk-days">${days.map((x,i)=>`<div class="pk-day"><b>D${i+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" → ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
+      <div class="pk-top"><div><div class="pk-title">${pkName(d,p.themes,k,p.season)}</div><div class="pk-sub">${esc(d.name)} · ${pkLabel(p.nights)} · ${pkTag()}<br>${PK_PACES[k].l} · 每日約 ${PK_PACES[k].n} 個景點${cost?` · 預測 ${fmtAmtRaw(cost)}`:""}</div></div></div>
+      <div class="pk-days">${days.map((x,i)=>`<div class="pk-day"><b>D${i+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>thumbHtml(y,"xs")+esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
       <div class="two" style="margin-top:10px;"><button class="btn btn-primary btn-sm" onclick="openPkApply('${k}')">✨ 套用</button><button class="btn btn-ghost btn-sm" onclick="copyText(pkText(${p.nights},'${k}'),'已複製行程，貼去 WhatsApp 就得')">📋 複製</button></div>
     </div>`;
   }).join("") : "";
@@ -3531,7 +3543,7 @@ function applyPackage(){
   const a = state.pkApply, p = pk(), d = p.dest; if(!a || !a.start){ toast("揀返出發日"); return; }
   const end = new Date(a.start+"T00:00:00Z"); end.setUTCDate(end.getUTCDate()+p.nights);
   const endISO = end.toISOString().slice(0,10), mex = isMexDest(d), bk = builtinKey(d);
-  createTripFromWizard({ name:d.name+(p.themes.length?THEMES[p.themes[0]].l:"")+"之旅", dates:fmtTripDates(a.start,endISO), note:"", startISO:a.start, endISO, tz:d.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,
+  createTripFromWizard({ name:d.name+" · "+pkName(d,p.themes,a.pace,p.season), dates:fmtTripDates(a.start,endISO), note:"", startISO:a.start, endISO, tz:d.tz||Intl.DateTimeFormat().resolvedOptions().timeZone,
     dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:mex, adults:p.adults||TRIP.adults||2, kids:p.kids||0, interests:[...p.themes], pace:a.pace, budgetCAD:0, people:undefined, expenses:[], cur: bk ? DEST_DATA[bk].cur : "CAD" });
   state.stays = [defaultStay()];
   const plan = planFor(p.nights, a.pace);
@@ -3911,7 +3923,7 @@ function renderWizSpots(){
   const total = pool.filter(x=>sel.has(x.id)).reduce((s,x)=>s+(+x.cost||0),0);
   const tags = `<div class="wz-themes">${Object.keys(THEMES).map(k=>`<span class="chip ${p.themes.includes(k)?"selected":""}" onclick="wizToggleTheme('${k}')">${THEMES[k].em} ${THEMES[k].l}</span>`).join("")}</div>`;
   const rows = pool.map(x=>`<div class="sp-pick ${sel.has(x.id)?"on":""}" onclick="wizToggleSpot('${String(x.id).replace(/'/g,"")}')">
-      <div class="sp-ck">${sel.has(x.id)?"✓":""}</div>
+      <div class="sp-ck">${sel.has(x.id)?"✓":""}</div>${thumbHtml({wiki:WIKI_T[x.id], lat:x.lat, lng:x.lng, em:(x.th&&x.th[0]&&THEMES[x.th[0]])?THEMES[x.th[0]].em:"📍"},"lg")}
       <div class="sp-body"><b>${esc(x.name)}</b>${x.far?' <em class="sp-far">一日遊</em>':""}<div class="sp-meta">${esc(wizSpotMeta(x))}</div><div class="sp-hint">${esc(x.hint||"")}</div></div></div>`).join("");
   return `${tags}
     <div class="muted" style="font-size:12px;margin:4px 2px 8px;">💡 ${esc(SEASON_TIP[p.season])}</div>
@@ -3932,7 +3944,7 @@ function wizBuildFromSpots(){
   const nearDays = Math.max(1, nDays - Math.min(farN, nDays-1));
   const perDay = Math.max(2, Math.min(6, Math.ceil(nearN/nearDays)));
   const plan = generatePlan(pool.map((x,i)=>({...x, rank:i})), nDays, perDay, bk, {forceFar:true});
-  createTripFromWizard({ name:d.name+"之旅", dates:fmtTripDates(w.start,w.end), note:"", startISO:w.start, endISO:w.end, tz:d.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
+  createTripFromWizard({ name:d.name+" · "+pkName(d,wizThemes(w),w.pace==="relax"?"relax":w.pace==="fast"?"fast":"mid",seasonOfDate(w.start,d.lat)), dates:fmtTripDates(w.start,w.end), note:"", startISO:w.start, endISO:w.end, tz:d.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
     dest:{name:d.name, lat:d.lat, lng:d.lng}, isMexico:isMexDest(d), adults:w.adults, kids:w.kids, interests:[...w.interests], pace:w.pace, budgetCAD:BUDGETS[w.budget].cad, cur: bk ? DEST_DATA[bk].cur : "CAD" });
   state.stays = [defaultStay()];
   const days = dayMeta().map(([iso,label],i)=>({dateISO:iso, date:label, items:plan[i]||[], anchorEnd:null}));
@@ -3951,8 +3963,8 @@ function renderWizPackages(){
   const cards = Object.keys(PK_PACES).map(k=>{
     const days = planFor(p.nights, k), cost = pkCost(days);
     return `<div class="pk-card">
-      <div class="pk-top"><div><div class="pk-title">${esc(d.name)} · ${pkLabel(p.nights)}</div><div class="pk-sub">${pkTag()}<br>${PK_PACES[k].l} · 每日約 ${PK_PACES[k].n} 個景點${cost&&builtinKey(d)?` · 預測 ${fmtAmtRaw(cost)}`:""}</div></div></div>
-      <div class="pk-days">${days.map((x,i)=>`<div class="pk-day"><b>D${i+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" → ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
+      <div class="pk-top"><div><div class="pk-title">${pkName(d,p.themes,k,p.season)}</div><div class="pk-sub">${esc(d.name)} · ${pkLabel(p.nights)} · ${pkTag()}<br>${PK_PACES[k].l} · 每日約 ${PK_PACES[k].n} 個景點${cost&&builtinKey(d)?` · 預測 ${fmtAmtRaw(cost)}`:""}</div></div></div>
+      <div class="pk-days">${days.map((x,i)=>`<div class="pk-day"><b>D${i+1}</b><span>${x.length ? x.filter(y=>y.type!=="meal").map(y=>thumbHtml(y,"xs")+esc(y.title.split(" ")[0].replace(/[（(].*/,""))).join(" ")||"自由活動" : "自由活動"}</span></div>`).join("")}</div>
       <div class="two" style="margin-top:10px;"><button class="btn btn-primary btn-sm" onclick="openPkApply('${k}')">✨ 套用</button><button class="btn btn-ghost btn-sm" onclick="copyText(pkText(${p.nights},'${k}'),'已複製行程，貼去 WhatsApp 就得')">📋 複製</button></div>
     </div>`;
   }).join("");
@@ -3963,6 +3975,39 @@ function renderWizPackages(){
     <div class="muted" style="font-size:12px;margin:10px 2px;">💡 ${esc(SEASON_TIP[p.season])}</div>
     ${cards}
     <p class="muted" style="font-size:11.5px;margin:10px 2px;">價錢係約數，出發前請確認。套用後每一項都可以自由改。</p>`;
+}
+
+/* ===================== 套餐靚名 ===================== */
+const PK_NAMES = {
+  history:["探索古城","歷史之旅","穿越時光"], art:["藝術漫遊","博物館巡禮","文藝之旅"], nature:["呼吸自然","山水尋蹤","綠野漫步"],
+  foliage:["秋色賞楓","紅葉之旅","楓情萬種"], ski:["雪國假期","滑雪之旅","銀白冒險"], beach:["陽光海岸","海島假期","碧海藍天"],
+  food:["美食探索","舌尖之旅","吃貨巡禮"], shop:["購物天堂","潮流掃街","買買買之旅"], family:["親子同樂","童趣之旅","親子探險"]
+};
+const PK_NAMES0 = {relax:"悠然慢遊", mid:"經典初遇", fast:"遊走都市"};
+function pkName(d, themes, pace, season){
+  const pi = ({relax:0, mid:1, fast:2})[pace] ?? 1;
+  const list = (themes||[]).flatMap(t=>PK_NAMES[t]||[]);
+  const nm = list.length ? list[(pi + (list.length>3 ? pi : 0)) % list.length] : PK_NAMES0[pace] || PK_NAMES0.mid;
+  return nm;
+}
+
+/* ===================== 景點小插圖（相片 + emoji 後備）===================== */
+function thumbHtml(o, sz){
+  if(!o) return "";
+  const k = phKey(o), u = k ? phCache[k] : "";
+  const em = o.em || ({meal:"🍽", stay:"🏨", ticket:"🎫"})[o.type] || "📍";
+  const a = k ? ` data-thk="${esc(k)}" data-w="${esc(o.wiki||"")}" data-la="${o.lat!=null?o.lat:""}" data-ln="${o.lng!=null?o.lng:""}"` : "";
+  return `<span class="th th-${sz||"md"}${u?" has-img":""}"${a}${u?` style="--ph:url('${String(u).replace(/'/g,"%27")}')"`:""}><i>${em}</i></span>`;
+}
+function paintThumbs(){
+  document.querySelectorAll(".th[data-thk]").forEach(el=>{
+    const k = el.getAttribute("data-thk"), u = phCache[k];
+    if(u){ if(!el.classList.contains("has-img")){ el.style.setProperty("--ph", `url('${u.replace(/'/g,"%27")}')`); el.classList.add("has-img"); } }
+    else if(!(k in phCache)){
+      const la = el.getAttribute("data-la"), ln = el.getAttribute("data-ln"), w = el.getAttribute("data-w");
+      phFetch({wiki:w||undefined, lat:la!==""?+la:null, lng:ln!==""?+ln:null});
+    }
+  });
 }
 
 /* ===================== 智能層：相片浮水印 / 交通資訊 / 下一步倒數 / 小助手 ===================== */
@@ -3994,8 +4039,11 @@ function phUrl(raw){ const it = raw && viewOf ? raw : raw; const k = phKey(raw);
 function phStyle(raw){ const u = phUrl(raw); return u ? `--ph:url('${u.replace(/'/g,"%27")}')` : ""; }
 function phClass(raw){ return phUrl(raw) ? " has-ph" : ""; }
 function phSave(){ try{ localStorage.setItem(PH_LS, JSON.stringify(phCache)); }catch(e){} }
-async function phFetch(raw){
-  const k = phKey(raw); if(!k || k in phCache || phBusy[k]) return; phBusy[k] = true;
+let phRun = 0; const phQ = [];
+function phFetch(raw){ const k = phKey(raw); if(!k || k in phCache || phBusy[k]) return; phBusy[k] = true; phQ.push(raw); phPump(); }
+function phPump(){ while(phRun<4 && phQ.length){ phRun++; phDo(phQ.shift()); } }
+async function phDo(raw){
+  const k = phKey(raw);
   let url = "";
   try{
     const ctl = new AbortController(); const tm = setTimeout(()=>ctl.abort(), 9000);
@@ -4013,8 +4061,8 @@ async function phFetch(raw){
     clearTimeout(tm);
     phCache[k] = url; phSave();
   }catch(e){ /* 下次再試 */ }
-  delete phBusy[k];
-  if(url) paintPhotos();
+  delete phBusy[k]; phRun--; phPump();
+  if(url){ paintPhotos(); paintThumbs(); }
 }
 function paintPhotos(){
   const day = curDay && state.planDays && curDay(); if(!day) return;
@@ -4147,7 +4195,7 @@ function nearbyPicks(){
 }
 function addPoolSpot(pid){
   const k = builtinKey(TRIP.dest), p = k && builtinPool(k).find(x=>x.id===pid); if(!p) return;
-  const day = curDay(), it = mkItem({type:p.ticket?"ticket":"spot", title:p.name, nameEs:p.es||"", lat:p.lat, lng:p.lng, addr:p.addr||"", durMin:p.dur||null, budgetMXN:p.cost||0, hint:p.hint||"", wiki:WIKI_T[p.id]||undefined});
+  const day = curDay(), it = mkItem({type:p.ticket?"ticket":"spot", title:p.name, nameEs:p.es||"", lat:p.lat, lng:p.lng, addr:p.addr||"", durMin:p.dur||null, budgetMXN:p.cost||0, hint:p.hint||"", wiki:WIKI_T[p.id]||undefined, em:(p.th&&p.th[0]&&THEMES[p.th[0]]?THEMES[p.th[0]].em:undefined), });
   let idx = day.items.length; while(idx>0 && day.items[idx-1].type==="stay") idx--;
   day.items.splice(idx, 0, it); scheduleDay(state.activeDay);
   state.planDays = [...state.planDays]; toast("已加入 "+p.name); chatPush("a", `已加入「${esc(p.name)}」到 ${esc(day.date)} 👍`); render();
@@ -5067,7 +5115,7 @@ function render(){
   if(lastScreen!==state.screen || state._anim){ app.classList.add("anim-in"); clearTimeout(window._animT); window._animT = setTimeout(()=>app.classList.remove("anim-in"), 700); state._anim = false; }
   lastScreen = state.screen;
   schedulePersist();
-  setTimeout(loadPhotos, 60);
+  setTimeout(loadPhotos, 60); setTimeout(paintThumbs, 80);
   // 等個瀏覽器排好版先至起地圖，等Leaflet攞到正確嘅容器尺寸
   requestAnimationFrame(()=> setTimeout(initMapsForCurrentState, 0));
   if(state.screen==="guide") maybeNotify();
@@ -5082,6 +5130,7 @@ setInterval(()=>{
 /* ===================== BOOT ===================== */
 loadPersistedAlbums();
 loadTrip();
+var LEGACY_DATA = !!(localStorage.getItem(LS_TRIP) || localStorage.getItem(LS_KEY));
 if(!loadPersisted()){ state.planDays = freshPlan(); scheduleAll(); }
 loadTrips();
 state.screen = "home";   // 每次打開 app 都由首頁開始
