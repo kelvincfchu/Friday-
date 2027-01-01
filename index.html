@@ -5127,6 +5127,7 @@ function renderGuideToday(){
   <div class="screen" data-keepscroll="screen">
     ${renderBriefCard(di)}
     ${renderRemindCard()}
+    ${renderGpsCard()}
     ${clockCard}
     ${!clk.real ? `<p class="muted" style="font-size:11px;margin:6px 2px 0;">而家係示範模式：時間係你揀嘅模擬時間，打卡會用呢個時間做「到達時間」。</p>` : ""}
     <div style="height:12px;"></div>
@@ -5147,6 +5148,108 @@ function renderGuideToday(){
   </div>
   ${renderTabBar()}`;
 }
+
+/* ===================== GPS 自動偵測：快到／到咗 → 通知 → 我到咗啦 ===================== */
+const GPS_LS = "friday_gps_on";
+const GPS_NEAR_M = 400, GPS_ARRIVE_M = 120;
+let gpsWatchId = null, gpsLast = null;
+state.gpsOn = false; state.gpsPrompt = null; state.gpsErr = "";
+try{ state.gpsOn = localStorage.getItem(GPS_LS)==="1"; }catch(e){}
+
+function gpsSupported(){ return typeof navigator!=="undefined" && !!navigator.geolocation; }
+function gpsNotify(title, body, id, withActions){
+  try{
+    if(typeof Notification==="undefined" || Notification.permission!=="granted") return;
+    if(navigator.serviceWorker && navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(reg=>{
+        const o = {body, tag:"friday-gps-"+id, renotify:true, data:{id}, icon:"icon-192.png"};
+        if(withActions) o.actions = [{action:"arrived", title:"✅ 我到咗啦"}];
+        reg.showNotification(title, o).catch(()=>{ try{ new Notification(title,{body}); }catch(e){} });
+      }).catch(()=>{ try{ new Notification(title,{body}); }catch(e){} });
+    } else new Notification(title,{body});
+  }catch(e){}
+}
+/* 用指定時間記錄到達（打卡） */
+function applyArrival(id, m){
+  const di = dayIndexOfItem(id); if(di<0) return;
+  const day = state.planDays[di], idx = day.items.findIndex(x=>x.id===id), raw = day.items[idx];
+  const prevLoc = hasLoc(raw) ? raw : prevLocFor(di, idx);
+  raw.done = true; raw.skipped = false; raw.doneAt = m; raw.notified = true;
+  scheduleDay(di, {idx:idx+1, t:m + durOf(raw), prev:prevLoc});
+  state.gpsPrompt = null;
+  setState({planDays:[...state.planDays]});
+  toast("已打卡 ✅ 到達時間 "+fmtClock(m));
+}
+function gpsConfirm(id){ const raw = findItem(id); applyArrival(id, raw && raw.gpsAt!=null ? raw.gpsAt : clockNow().min); buzz(14); }
+function gpsDismiss(){ state.gpsPrompt = null; render(); }
+
+function gpsOnPos(lat, lng, force){
+  gpsLast = {lat, lng, t:Date.now()};
+  const clk = clockNow(); if(!clk.real && !force) return;
+  let di = state.planDays.findIndex(d=>d.dateISO===clk.iso); if(di<0 && force) di = state.activeDay||0; if(di<0) return;
+  const nx = nextInfo(di, clk); if(!nx || !hasLoc(nx.raw)) return;
+  const dM = haversineKm({lat,lng},{lat:nx.raw.lat,lng:nx.raw.lng}) * 1000;
+  const raw = nx.raw;
+  if(dM <= GPS_ARRIVE_M && !raw.gpsArrived){
+    raw.gpsArrived = true; raw.gpsNear = true; raw.gpsAt = clk.min;
+    state.gpsPrompt = raw.id; buzz(20);
+    gpsNotify("📍 你到咗「"+nx.it.title+"」未？", "撳「我到咗啦」就會幫你打卡（到達時間 "+fmtClock(clk.min)+"）", raw.id, true);
+    render();
+  } else if(dM <= GPS_NEAR_M && !raw.gpsNear){
+    raw.gpsNear = true;
+    gpsNotify("🚶 差唔多到「"+nx.it.title+"」", "距離約 "+Math.round(dM/10)*10+" 米", raw.id, false);
+    toast("🚶 差唔多到「"+nx.it.title+"」（約 "+Math.round(dM/10)*10+" 米）");
+  }
+}
+function gpsStart(){
+  if(!gpsSupported() || gpsWatchId!=null) return;
+  try{
+    gpsWatchId = navigator.geolocation.watchPosition(
+      p=>{ state.gpsErr = ""; gpsOnPos(p.coords.latitude, p.coords.longitude); },
+      e=>{ state.gpsErr = e.code===1 ? "定位權限被拒絕，請喺瀏覽器／系統設定允許定位" : "暫時搵唔到你嘅位置"; if(e.code===1){ gpsStop(); state.gpsOn=false; try{localStorage.setItem(GPS_LS,"0");}catch(_){} } if(state.screen==="guide") render(); },
+      {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
+  }catch(e){}
+}
+function gpsStop(){ if(gpsWatchId!=null){ try{ navigator.geolocation.clearWatch(gpsWatchId); }catch(e){} gpsWatchId = null; } }
+function enableGps(){
+  if(!gpsSupported()){ toast("呢個瀏覽器唔支援定位"); return; }
+  try{ if(typeof Notification!=="undefined" && Notification.permission==="default") Notification.requestPermission(); }catch(e){}
+  state.gpsOn = true; try{ localStorage.setItem(GPS_LS,"1"); }catch(e){}
+  gpsStart(); setState({gpsOn:true});
+  toast("📡 GPS 偵測已開，行近景點會通知你");
+}
+function disableGps(){ state.gpsOn = false; try{ localStorage.setItem(GPS_LS,"0"); }catch(e){} gpsStop(); setState({gpsOn:false, gpsPrompt:null}); }
+
+function renderGpsCard(){
+  const clk = clockNow();
+  const perm = (typeof Notification!=="undefined") ? Notification.permission : "unsupported";
+  return `<div class="card" style="margin-top:12px;">
+    <div style="font-weight:800;">📡 GPS 自動偵測</div>
+    <div class="muted" style="font-size:12.5px;line-height:1.6;margin-top:4px;">行到離下一站約 400 米會提示「差唔多到」，去到 120 米內會問你「到咗未」，撳「我到咗啦」就自動打卡，並用你真正到達嘅時間計。</div>
+    ${state.gpsOn ? `<div style="font-size:12.5px;margin-top:6px;">✅ 已開啟${gpsLast ? " · 最後定位 "+new Date(gpsLast.t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "（等待定位）"}</div>
+      ${!clk.real ? `<div class="muted" style="font-size:11.5px;margin-top:4px;">而家係示範時間，出發當日轉做真實時間先會偵測。</div>` : ""}
+      ${perm!=="granted" ? `<div class="muted" style="font-size:11.5px;margin-top:4px;">未允許通知，所以只會喺 App 入面提示。</div>` : ""}
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="disableGps()">關閉 GPS 偵測</button>`
+    : `<button class="btn btn-primary btn-sm" style="width:100%;margin-top:8px;" onclick="enableGps()">📡 開啟 GPS 自動偵測</button>`}
+    ${state.gpsErr ? `<div style="font-size:12px;color:#E8731A;margin-top:6px;">${esc(state.gpsErr)}</div>` : ""}
+    <div class="muted" style="font-size:11px;margin-top:6px;line-height:1.5;">注意：網頁版要開住 Friday（或者加到主畫面）先偵測到；iPhone 要 iOS 16.4 以上並加到主畫面先收到通知；通知唔會喺完全關閉 App 後彈出。</div>
+  </div>`;
+}
+function renderGpsPrompt(){
+  const id = state.gpsPrompt; if(!id) return "";
+  const raw = findItem(id); if(!raw || raw.done){ return ""; }
+  return `<div style="position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:80;background:linear-gradient(135deg,#7C5CFF,#FF4F8B);color:#fff;border-radius:18px;padding:14px;box-shadow:0 12px 30px rgba(0,0,0,.35);">
+    <div style="font-weight:800;font-size:15px;">📍 你到咗「${esc(raw.title||"")}」未？</div>
+    <div style="font-size:12px;opacity:.9;margin:2px 0 10px;">GPS 偵測到你喺附近（${fmtClock(raw.gpsAt)}）</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-sm" style="flex:2;background:#fff;color:#7C5CFF;font-weight:800;" onclick="gpsConfirm('${raw.id}')">✅ 我到咗啦</button>
+      <button class="btn btn-sm" style="flex:1;background:rgba(255,255,255,.22);color:#fff;" onclick="gpsDismiss()">未</button>
+    </div></div>`;
+}
+if(typeof navigator!=="undefined" && navigator.serviceWorker){
+  navigator.serviceWorker.addEventListener("message", e=>{ const d = e.data||{}; if(d.type==="gps-arrive" && d.id) gpsConfirm(d.id); });
+}
+if(state.gpsOn) setTimeout(gpsStart, 800);
 
 /* ===================== EXPLORE (recommendations) ===================== */
 function exCities(){ return POPULAR_DEST.filter(d=>builtinKey(d)).map(d=>({key:builtinKey(d), d})); }
@@ -5771,7 +5874,7 @@ function render(){
     case "settings": html = renderSettingsScreen(); break;
     default: html = renderMapScreen();
   }
-  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderTimeEdit() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
+  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderTimeEdit() + renderGpsPrompt() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
     + renderDirectionsModal() + renderTaxiCard() + renderDocViewer() + renderConfirmModal();
   document.body.setAttribute("data-theme", state.theme);
   app.querySelectorAll("[data-keepscroll]").forEach(el=>{
