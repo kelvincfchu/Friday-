@@ -5274,6 +5274,7 @@ const SOS_COUNTRY = {
   hk:{flag:"🇭🇰", name:"香港", nums:[["🚨 緊急（警／消／救護）","999"],["🧭 香港旅遊發展局熱線","+852-2508-1234"]], plug:"G 型（三腳方插），220V（要帶轉換插頭）", tip:"餐廳多數已加收 10% 服務費，唔使再俾；茶記通常唔使；的士可以湊整。"}
 };
 const SOS_CITY = {mex:"mex", chi:"usa", nyc:"usa", kyoto:"jp", tokyo:"jp", osaka:"jp", seoul:"kr", paris:"fr", london:"uk", hk:"hk"};
+const SOS_CAN = {tel:"+1-613-996-8885", mail:"sos@international.gc.ca"};
 const SOS_LS = "friday_sos_v1", PACK_LS = "friday_pack_v1";
 function sosKey(){ return state.sosCity || state.exCity || (state.activeTripId && builtinKey(TRIP.dest)) || "chi"; }
 function telHref(n){ return "tel:" + String(n).replace(/[^\d+]/g,""); }
@@ -5302,6 +5303,8 @@ function renderSosScreen(){
     <div class="card" style="margin-top:10px;border:1.5px solid #E63946;">
       <div style="font-weight:800;color:#E63946;">🚨 ${co.flag} ${co.name}緊急電話（一撳就打）</div>
       ${co.nums.map(([l,n])=>`<a href="${telHref(n)}" class="sos-call"><span>${l}</span><b>${esc(n)}</b></a>`).join("")}
+      <a href="${telHref(SOS_CAN.tel)}" class="sos-call"><span>🇨🇦 加拿大政府 24 小時緊急服務（Ottawa）</span><b>${SOS_CAN.tel}</b></a>
+      <div class="muted" style="font-size:11.5px;margin-top:6px;line-height:1.55;">加拿大公民如遇護照遺失、被捕、意外等，可聯絡上面號碼或電郵 ${SOS_CAN.mail}；非加拿大護照請聯絡你護照國家嘅領事館。詳情：travel.gc.ca（之後會按你登記嘅居住國家顯示對應聯絡方法）</div>
       <a class="btn btn-outline btn-sm" style="display:block;text-align:center;margin-top:8px;text-decoration:none;" href="https://www.google.com/maps/search/?api=1&query=hospital" target="_blank" rel="noopener">🏥 搵附近醫院（會開 Google 地圖）</a>
     </div>
 
