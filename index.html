@@ -4684,7 +4684,8 @@ function exOpenMap(kind, id, k){
   k = k || exKey(); const x = (kind==="f" ? builtinFood(k) : builtinPool(k)).find(y=>y.id===id); if(!x) return;
   window.open(exMapUrl(x), "_blank", "noopener");
 }
-function exPickCity(k){ state.exCity = k; render(); }
+function exPickCity(k){ state.exCity = k; state.exTheme = null; render(); }
+function exPickTheme(t){ state.exTheme = (state.exTheme===t) ? null : t; render(); }
 function exAddSpot(id, k){
   k = k || exKey(); const p = builtinPool(k).find(x=>x.id===id), day = curDay(); if(!p || !exCanAdd(k)) return;
   if(day.items.some(i=>i.title===p.name)){ toast("「"+p.name+"」已經喺 "+day.date+" 嘅行程"); return; }
@@ -4701,7 +4702,10 @@ function exNewTrip(k){
 }
 function renderExploreScreen(){
   const key = exKey(), cities = exCities(), cur = cities.find(c=>c.key===key) || cities[0], d = cur.d, add = exCanAdd(key);
-  const pool = builtinPool(key), food = builtinFood(key);
+  const poolAll = builtinPool(key), food = builtinFood(key), th = state.exTheme;
+  const pool = th ? poolAll.filter(x=>(x.th||[]).includes(th)) : poolAll;
+  const themeSet = [...new Set(poolAll.flatMap(x=>x.th||[]))].filter(t=>THEMES[t]);
+  const themeChips = `<div class="ex-chips"><span class="chip ${!th?"selected":""}" onclick="exPickTheme(null)">全部 ${poolAll.length}</span>${themeSet.map(t=>`<span class="chip ${th===t?"selected":""}" onclick="exPickTheme('${t}')">${THEMES[t].em} ${THEMES[t].l}</span>`).join("")}</div>`;
   const chips = cities.map(c=>`<span class="chip ${c.key===key?"selected":""}" onclick="exPickCity('${c.key}')">${c.d.em} ${esc(c.d.name)}</span>`).join("");
   const spotCard = (x, key)=>{
     const add = exCanAdd(key);
@@ -4741,7 +4745,8 @@ function renderExploreScreen(){
     <div class="ex-chips">${chips}</div>
     ${exGuideHtml(key)}
     <h2 class="section-title">📍 所有內置景點</h2>
-    <p class="muted" style="font-size:12px;margin:8px 0;">價錢係約數，出發前請確認。${d.em} ${esc(d.name)}：${pool.length} 個景點、${food.length} 間餐廳。</p>
+    <p class="muted" style="font-size:12px;margin:8px 0;">價錢係約數，出發前請確認。${d.em} ${esc(d.name)}：${poolAll.length} 個景點、${food.length} 間餐廳。</p>
+    ${themeChips}
     ${add ? `<div class="field"><label class="field-label">加入到邊一日？</label>
       <select onchange="setState({activeDay:+this.value})">${state.planDays.map((dd,i)=>`<option value="${i}" ${i===state.activeDay?'selected':''}>${dd.date}</option>`).join("")}</select></div>`
       : `<div class="card" style="padding:14px;margin-bottom:10px;"><div class="muted" style="font-size:12.5px;">${state.activeTripId?`你而家嘅旅程係 ${esc(TRIP.dest.name)}，所以呢度只可以睇位置。`:"揀咗目的地之後，就可以一撳加入行程。"}</div><button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="exNewTrip('${key}')">✨ 用 ${esc(d.name)} 開新旅程</button></div>`}
@@ -5308,6 +5313,6 @@ render();
 showSplash();
 
 </script>
-<script>if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }</script>
+<script>if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").then(reg=>{ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) reg.update().catch(()=>{}); }); }).catch(()=>{}); let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(had){ location.reload(); } had = true; }); }); }</script>
 </body>
 </html>
