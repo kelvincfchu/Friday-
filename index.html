@@ -5615,7 +5615,7 @@ function paintLegs(legs){
     if(!leg.foot.real || !leg.car.real) anyEstimate = true;
     return `
       <div class="leg-row">
-        <div class="leg-title">${i+1}. ${esc(trunc(leg.from,16))} → ${esc(trunc(leg.to,16))}</div>
+        <div class="leg-title"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${LEG_COLORS[i%LEG_COLORS.length]};margin-right:6px;"></i>${i+1}. ${esc(trunc(leg.from,16))} → ${esc(trunc(leg.to,16))}</div>
         <div class="leg-modes">
           <span class="mode-tag ${best==='foot'?'best':''}">🚶 ${fmtMin(leg.foot.durMin)}</span>
           <span class="mode-tag ${best==='car'?'best':''}">🚕 ${fmtMin(leg.car.durMin)}</span>
@@ -5629,6 +5629,7 @@ function paintLegs(legs){
     <div style="padding-top:10px;font-size:12.5px;font-weight:700;">全日路上合計約 ${fmtMin(totalMin)} · ${totalKm.toFixed(1)} 公里</div>
     <p class="muted" style="font-size:11px;margin:4px 0 0;">${anyEstimate ? "部分路段係粗估。" : ""}未計塞車。</p>`;
 }
+const LEG_COLORS = ["#FF4F8B","#12B5B0","#7C5CFF","#FF9F1C","#2E86FF","#7ED321","#E63946","#00B894","#A855F7","#F97316"];   // 每段路線唔同顏色
 function paintRouteOnMap(legs, mapRef){
   if(!planMapInst || planMapInst!==mapRef) return;
   if(planStraightLine){ try{ planMapInst.removeLayer(planStraightLine); }catch(e){} planStraightLine=null; }
@@ -5639,7 +5640,7 @@ function paintRouteOnMap(legs, mapRef){
     const mode = effectiveMode(leg);
     const r = leg[mode];
     const label = `${i+1}. ${mode==='foot'?'🚶 步行':'🚕 車'} ${fmtMin(r.durMin)} · ${r.distKm.toFixed(1)} 公里${r.real?'':'（估算）'}`;
-    const pl = L.polyline(r.coords, { color: mode==='foot' ? "#12B5B0" : "#FF4F8B", weight:5, opacity:0.92, lineCap:"round", dashArray: r.real ? null : "6 8" })
+    const pl = L.polyline(r.coords, { color: LEG_COLORS[i % LEG_COLORS.length], weight:5, opacity:0.92, lineCap:"round", dashArray: r.real ? null : "6 8" })
       .addTo(planRouteLayer).bindTooltip(label, {sticky:true});
     if(r.real){ // 路線畫出嚟嘅動畫（依次畫每一段）
       try{ const el = pl.getElement && pl.getElement(); if(el){ el.setAttribute("pathLength","1"); el.style.animationDelay = (i*0.45)+"s"; el.classList.add("route-anim"); } }catch(e){}
