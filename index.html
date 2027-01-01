@@ -697,6 +697,12 @@
   .fd-price{ margin:4px 0 2px; font-size:12.5px; line-height:1.5; } .fd-price b{ font-size:14px; color:#E8731A; } .fd-price span{ opacity:.75; } .fd-price em{ font-style:normal; font-size:11px; opacity:.6; margin-left:4px; }
   .fd-price .tier{ text-decoration:none; float:right; font-weight:800; color:#E8731A; letter-spacing:1px; } .fd-price .tier i{ font-style:normal; opacity:.25; }
 
+  .sos-call{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; margin-top:8px; border-radius:14px; background:rgba(230,57,70,.1); color:inherit; text-decoration:none; font-size:13.5px; } .sos-call b{ color:#E63946; font-size:16px; white-space:nowrap; }
+  .pk-row{ display:flex; align-items:center; gap:10px; padding:9px 2px; border-bottom:1px solid rgba(128,128,128,.15); cursor:pointer; font-size:14px; }
+  .pk-box{ width:22px; height:22px; border-radius:7px; border:2px solid #7C5CFF; display:flex; align-items:center; justify-content:center; font-weight:900; color:#fff; flex:0 0 auto; } .pk-box.on{ background:#7C5CFF; }
+  .doc-chip{ padding:10px 12px; border-radius:10px; background:rgba(124,92,255,.14); font-size:12.5px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tabbar .tab span{ font-size:10.5px; }
+
 </style>
 </head>
 <body data-theme="light">
@@ -904,7 +910,7 @@ let state = {
   remindLead:10, notifyOn:false,
 };
 function setState(patch){ state = {...state, ...patch}; render(); }
-function modalOpen(){ return !!(state.uploadModal||state.albumViewModal||state.directionsModal||state.addMenu||state.pkApply||state.chatOpen||state.splitModal||state.shareModal||state.importModal||state.advModal||state.ctxMenu||state.renameModal||state.zoneModal||state.itemModal||state.detailModal||state.stayModal||state.taxiCard||state.docViewer||state.confirmModal); }
+function modalOpen(){ return !!(state.toolSheet||state.uploadModal||state.albumViewModal||state.directionsModal||state.addMenu||state.pkApply||state.chatOpen||state.splitModal||state.shareModal||state.importModal||state.advModal||state.ctxMenu||state.renameModal||state.zoneModal||state.itemModal||state.detailModal||state.stayModal||state.taxiCard||state.docViewer||state.confirmModal); }
 
 /* ===================== 儲存（瀏覽器 localStorage，離線都睇到）===================== */
 const LS_KEY = "traildiary_v2", LS_ALB = "traildiary_albums_v2";
@@ -1142,6 +1148,7 @@ function renderTabBar(){
     {id:"guide", icon:ICONS.guide, label:"跟團"},
     {id:"explore", icon:ICONS.explore, label:"探索"},
     {id:"map", icon:ICONS.map, label:"相簿"},
+    {id:"sos", icon:ICONS.sos, label:"緊急"},
     {id:"settings", icon:ICONS.settings, label:"設定"},
   ];
   return `<div class="tabbar">
@@ -5060,6 +5067,7 @@ function renderGuideToday(){
     ${renderTopBar("跟團", "你嘅個人領隊")}
     <div class="screen" data-keepscroll="screen">
       ${clockCard}
+      ${renderToolsCard()}
       ${renderRemindCard()}
       <div class="card" style="margin-top:12px;text-align:center;">
         <div style="font-size:34px;">${before?"🧳":"🎉"}</div>
@@ -5126,6 +5134,7 @@ function renderGuideToday(){
   ${renderTopBar("跟團", "你嘅個人領隊 · "+day.date)}
   <div class="screen" data-keepscroll="screen">
     ${renderBriefCard(di)}
+    ${renderToolsCard()}
     ${renderRemindCard()}
     ${renderGpsCard()}
     ${clockCard}
@@ -5250,6 +5259,298 @@ if(typeof navigator!=="undefined" && navigator.serviceWorker){
   navigator.serviceWorker.addEventListener("message", e=>{ const d = e.data||{}; if(d.type==="gps-arrive" && d.id) gpsConfirm(d.id); });
 }
 if(state.gpsOn) setTimeout(gpsStart, 800);
+
+/* ===================== 緊急分頁 + 旅行工具（打包清單／預訂文件夾／批量匯入） ===================== */
+ICONS.sos = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="M12 8v5M12 16v.5"/></svg>';
+
+/* ---------- 各國緊急資料（出發前請再核對官方網頁） ---------- */
+const SOS_COUNTRY = {
+  mex:{flag:"🇲🇽", name:"墨西哥", nums:[["🚨 緊急（警／消／救護）","911"],["🧭 旅客協助熱線","078"]], plug:"A／B 型（同加拿大一樣），127V", tip:"餐廳一般 10–15%（帳單未包服務費先俾）；酒店行李員、清潔每次約 20–50 MXN；的士唔使俾，湊整數就得。"},
+  usa:{flag:"🇺🇸", name:"美國", nums:[["🚨 緊急（警／消／救護）","911"],["📞 非緊急市政服務","311"]], plug:"A／B 型（同加拿大一樣），120V", tip:"餐廳 18–22%（必俾，通常唔包喺帳單）；酒吧每杯 US$1–2；的士／Uber 15–20%；酒店行李員每件 US$2–5。"},
+  jp:{flag:"🇯🇵", name:"日本", nums:[["🚓 警察","110"],["🚑 救護／🚒 消防","119"],["🧭 JNTO 旅客熱線（24 小時，英／中／韓）","050-3816-2787"]], plug:"A／B 型，100V（加拿大電器一般用得，吹風機等大功率電器要留意）", tip:"日本冇俾小費文化，俾咗反而可能尷尬；部分餐廳會收座位費或「お通し」。"},
+  kr:{flag:"🇰🇷", name:"韓國", nums:[["🚓 警察","112"],["🚑 救護／🚒 消防","119"],["🧭 韓國旅遊熱線（24 小時）","1330"]], plug:"C／F 型，220V（要帶轉換插頭，留意電器電壓）", tip:"韓國一般唔使俾小費；高級餐廳或酒店或會自動加 10% 服務費。"},
+  fr:{flag:"🇫🇷", name:"法國", nums:[["🚨 歐洲統一緊急號碼","112"],["🚓 警察","17"],["🚑 救護 (SAMU)","15"],["🚒 消防","18"]], plug:"C／E 型，230V（要帶轉換插頭，留意電器電壓）", tip:"帳單已包服務費 (service compris)；滿意可以湊整或留 1–2 歐／約 5%，唔係必須。"},
+  uk:{flag:"🇬🇧", name:"英國", nums:[["🚨 緊急（警／消／救護）","999"],["🚑 NHS 非緊急醫療諮詢","111"],["🚓 非緊急警察","101"]], plug:"G 型（三腳方插），230V（一定要帶轉換插頭）", tip:"餐廳先睇帳單有冇 service charge（常見 12.5%）；冇就俾約 10–12.5%；酒吧唔使；的士湊整數。"},
+  hk:{flag:"🇭🇰", name:"香港", nums:[["🚨 緊急（警／消／救護）","999"],["🧭 香港旅遊發展局熱線","+852-2508-1234"]], plug:"G 型（三腳方插），220V（要帶轉換插頭）", tip:"餐廳多數已加收 10% 服務費，唔使再俾；茶記通常唔使；的士可以湊整。"}
+};
+const SOS_CITY = {mex:"mex", chi:"usa", nyc:"usa", kyoto:"jp", tokyo:"jp", osaka:"jp", seoul:"kr", paris:"fr", london:"uk", hk:"hk"};
+const SOS_CAN = {tel:"+1-613-996-8885", mail:"sos@international.gc.ca"};
+const SOS_LS = "friday_sos_v1", PACK_LS = "friday_pack_v1";
+function sosKey(){ return state.sosCity || state.exCity || (state.activeTripId && builtinKey(TRIP.dest)) || "chi"; }
+function telHref(n){ return "tel:" + String(n).replace(/[^\d+]/g,""); }
+function sosLoad(){ try{ return JSON.parse(localStorage.getItem(SOS_LS)||"{}"); }catch(e){ return {}; } }
+function sosSave(o){ try{ localStorage.setItem(SOS_LS, JSON.stringify(o)); }catch(e){} }
+function sosField(k, v){ const o = sosLoad(); o[k] = v; sosSave(o); }
+function sosPickCity(k){ state.sosCity = k; render(); }
+
+/* ---------- 匯率換算 ---------- */
+function curRate(c){ return c==="MXN" ? MXN_PER_CAD : (c==="CAD" ? 1 : RATES[c]); }
+function convIn(which){
+  const key = sosKey(), c = DEST_DATA[key].cur, r = curRate(c);
+  const a = document.getElementById("cv-cad"), b = document.getElementById("cv-loc"); if(!a||!b) return;
+  if(which==="cad"){ const v = parseFloat(a.value); b.value = isNaN(v) ? "" : Math.round(v*r*100)/100; }
+  else { const v = parseFloat(b.value); a.value = isNaN(v) ? "" : Math.round(v/r*100)/100; }
+}
+function renderSosScreen(){
+  const key = sosKey(), d = DEST_DATA[key], ck = SOS_CITY[key], co = SOS_COUNTRY[ck], me = sosLoad();
+  const cities = Object.keys(DEST_DATA).filter(k=>SOS_CITY[k]);
+  const c = d.cur, r = curRate(c), sym = CUR_SYM[c]||"$";
+  return `
+  ${renderTopBar("緊急", "🆘 "+co.name+" · 緊急同旅行資訊")}
+  <div class="screen" data-keepscroll="screen">
+    <div class="ex-chips" style="margin-top:4px;">${cities.map(k=>`<span class="chip ${k===key?"selected":""}" onclick="sosPickCity('${k}')">${esc(DEST_DATA[k].name)}</span>`).join("")}</div>
+
+    <div class="card" style="margin-top:10px;border:1.5px solid #E63946;">
+      <div style="font-weight:800;color:#E63946;">🚨 ${co.flag} ${co.name}緊急電話（一撳就打）</div>
+      ${co.nums.map(([l,n])=>`<a href="${telHref(n)}" class="sos-call"><span>${l}</span><b>${esc(n)}</b></a>`).join("")}
+      <a href="${telHref(SOS_CAN.tel)}" class="sos-call"><span>🇨🇦 加拿大政府 24 小時緊急服務（Ottawa）</span><b>${SOS_CAN.tel}</b></a>
+      <div class="muted" style="font-size:11.5px;margin-top:6px;line-height:1.55;">加拿大公民如遇護照遺失、被捕、意外等，可聯絡上面號碼或電郵 ${SOS_CAN.mail}；非加拿大護照請聯絡你護照國家嘅領事館。詳情：travel.gc.ca</div>
+      <a class="btn btn-outline btn-sm" style="display:block;text-align:center;margin-top:8px;text-decoration:none;" href="https://www.google.com/maps/search/?api=1&query=hospital" target="_blank" rel="noopener">🏥 搵附近醫院（會開 Google 地圖）</a>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="font-weight:800;">👤 我嘅緊急資料（只儲喺呢部手機）</div>
+      ${[["c1","緊急聯絡人 1（姓名＋電話）"],["c2","緊急聯絡人 2（姓名＋電話）"],["ins","旅遊保險（公司／24 小時熱線／保單號碼）"],["med","醫療備註（血型、過敏、長期藥物）"]].map(([k,l])=>`
+        <label class="field-label" style="margin-top:8px;display:block;">${l}</label>
+        <input class="input" value="${esc(me[k]||"")}" oninput="sosField('${k}',this.value)" style="width:100%;">`).join("")}
+      ${me.c1 && /\d{6,}/.test(me.c1) ? `<a class="btn btn-ghost btn-sm" style="display:block;text-align:center;margin-top:8px;text-decoration:none;" href="${telHref((me.c1.match(/[+\d][\d\s\-]{5,}/)||[""])[0])}">📞 打俾緊急聯絡人 1</a>` : ""}
+      <div class="muted" style="font-size:11px;margin-top:6px;">唔好填護照號碼或銀行卡號；呢啲資料唔會上傳。</div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="font-weight:800;">💱 匯率換算（${esc(d.name)}：${c}）</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+        <input id="cv-cad" class="input" type="number" inputmode="decimal" placeholder="CAD" oninput="convIn('cad')" style="flex:1;min-width:0;">
+        <span style="font-weight:800;">CAD ⇄</span>
+        <input id="cv-loc" class="input" type="number" inputmode="decimal" placeholder="${c}" oninput="convIn('loc')" style="flex:1;min-width:0;">
+        <span style="font-weight:800;">${c}</span>
+      </div>
+      <div class="muted" style="font-size:11.5px;margin-top:6px;">參考匯率：1 CAD ≈ ${r} ${c}（約數，實際以銀行／信用卡當日匯率為準）。心算：${sym}100 ≈ $${Math.round(100/r*100)/100} CAD</div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="font-weight:800;">🤝 小費指南</div>
+      <div style="font-size:13px;line-height:1.7;margin-top:6px;">${esc(co.tip)}</div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="font-weight:800;">🔌 插頭同電壓</div>
+      <div style="font-size:13px;line-height:1.7;margin-top:6px;">${esc(co.plug)}</div>
+      <div class="muted" style="font-size:11.5px;margin-top:4px;">加拿大用 A／B 型、120V。手機、相機充電器一般支援 100–240V，但吹風機、電捲棒等要睇標籤。</div>
+    </div>
+    <div style="height:110px;"></div>
+  </div>
+  ${renderTabBar()}`;
+}
+
+/* ---------- 旅行工具卡（放喺跟團頁） ---------- */
+function renderToolsCard(){
+  return `<div class="card" style="margin-top:12px;">
+    <div style="font-weight:800;">🧰 旅行工具</div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button class="btn btn-outline btn-sm" style="flex:1" onclick="openTool('pack')">🧳 打包清單</button>
+      <button class="btn btn-outline btn-sm" style="flex:1" onclick="openTool('docs')">📁 預訂文件夾</button>
+      <button class="btn btn-outline btn-sm" style="flex:1" onclick="openTool('import')">📥 批量匯入</button>
+    </div></div>`;
+}
+function openTool(t){ state.toolSheet = t; state.toolMsg = ""; if(t==="docs") docsLoad().then(()=>render()); else render(); }
+function closeTool(){ state.toolSheet = null; state.docForm = null; render(); }
+function renderToolSheets(){
+  const t = state.toolSheet; if(!t) return "";
+  if(t==="pack") return renderPackSheet();
+  if(t==="docs") return renderDocsSheet();
+  if(t==="import") return renderImportSheet();
+  return "";
+}
+
+/* ---------- 🧳 打包清單 ---------- */
+function packAll(){ try{ return JSON.parse(localStorage.getItem(PACK_LS)||"{}"); }catch(e){ return {}; } }
+function packTripId(){ return state.activeTripId || "t0"; }
+function packGet(){ return packAll()[packTripId()] || null; }
+function packSet(v){ const a = packAll(); a[packTripId()] = v; try{ localStorage.setItem(PACK_LS, JSON.stringify(a)); }catch(e){} }
+function packToggle(id){ const p = packGet(); if(!p) return; const it = p.items.find(x=>x.id===id); if(it){ it.done = !it.done; packSet(p); render(); } }
+function packDel(id){ const p = packGet(); if(!p) return; p.items = p.items.filter(x=>x.id!==id); packSet(p); render(); }
+function packAdd(){
+  const inp = document.getElementById("pk-new"); const v = inp && inp.value.trim(); if(!v) return;
+  const p = packGet() || {items:[], wx:null}; p.items.push({id:uid("pk"), t:v, cat:"➕ 自己加", done:false}); packSet(p); render();
+}
+function packReset(){ askConfirm("重新按天氣生成？你自己加嘅項目同打勾都會清除。", ()=>{ packSet(null); packGenerate(); }); }
+async function packWeather(){
+  const lat = TRIP.dest.lat, lng = TRIP.dest.lng;
+  const s = state.planDays && state.planDays.length ? state.planDays[0].dateISO : TRIP.startISO, e = state.planDays && state.planDays.length ? state.planDays[state.planDays.length-1].dateISO : TRIP.endISO;
+  if(!s || !e || lat==null) return null;
+  const shift = iso=>{ const [y,m,d] = iso.split("-"); return (+y-1)+"-"+m+"-"+d; };   // 用去年同期作參考
+  try{
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lng}&start_date=${shift(s)}&end_date=${shift(e)}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`;
+    const res = await fetch(url); if(!res.ok) throw 0; const j = await res.json(); const D = j.daily; if(!D || !D.time || !D.time.length) throw 0;
+    const avg = a=>a.filter(x=>x!=null).reduce((p,c)=>p+c,0)/Math.max(1,a.filter(x=>x!=null).length);
+    return { tmax:Math.round(avg(D.temperature_2m_max)), tmin:Math.round(avg(D.temperature_2m_min)), rainDays:D.precipitation_sum.filter(x=>x>=1).length, days:D.time.length, src:"去年同期天氣" };
+  }catch(err){ return null; }
+}
+function packFallbackWx(){
+  const m = +(TRIP.startISO||"2027-01-01").split("-")[1], north = TRIP.dest.lat>=0;
+  const mm = north ? m : ((m+5)%12)+1;
+  const t = [2,3,8,13,18,23,27,27,23,17,10,4][mm-1];
+  return { tmax:t+4, tmin:t-4, rainDays:3, days:(state.planDays||[]).length||5, src:"按月份粗估" };
+}
+async function packGenerate(){
+  state.toolMsg = "⏳ 查緊目的地天氣…"; render();
+  const wx = (await packWeather()) || packFallbackWx();
+  const key = state.activeTripId ? builtinKey(TRIP.dest) : "chi", ck = SOS_CITY[key];
+  const items = []; const add = (cat,t)=>items.push({id:uid("pk"), t, cat, done:false});
+  ["護照（有效期要夠）","簽證／電子入境表格（如需要）","信用卡＋少量當地現金","旅遊保險單／緊急聯絡資料","機票、酒店同門票確認（可喺「預訂文件夾」備份）"].forEach(x=>add("🛂 證件錢包",x));
+  ["手機＋充電線","尿袋／充電寶（登機要隨身）","耳機","eSIM／漫遊數據"].forEach(x=>add("🔌 電子",x));
+  if(["kr","fr","uk","hk"].includes(ck)) add("🔌 電子","轉換插頭（"+SOS_COUNTRY[ck].name+"同加拿大唔同）");
+  const T = wx.tmin, H = wx.tmax;
+  if(T<=0){ ["羽絨外套／厚大衣","保暖內衣（發熱衣）","毛帽、手套、頸巾","防水保暖靴","暖包","潤唇膏同護手霜"].forEach(x=>add("🧥 衣物（偏冷）",x)); }
+  else if(T<=10){ ["厚外套","毛衣／衛衣","長褲","頸巾","防滑舒適鞋"].forEach(x=>add("🧥 衣物（偏涼）",x)); }
+  else if(T<=18){ ["薄外套","長袖上衣","長褲","舒適行街鞋"].forEach(x=>add("👕 衣物（溫和）",x)); }
+  else { ["短袖上衣","短褲／裙","透氣舒適鞋／涼鞋","輕薄外套（冷氣房用）"].forEach(x=>add("👕 衣物（偏暖）",x)); }
+  if(H>=26){ ["防曬乳","太陽眼鏡","帽","個人風扇／濕紙巾"].forEach(x=>add("☀️ 防曬防熱",x)); }
+  if(wx.rainDays>=3 || (wx.days && wx.rainDays/wx.days>=0.3)) ["摺遮／雨衣","防水袋（保護手機證件）","後備襪"].forEach(x=>add("🌧 雨具",x));
+  const themes = new Set(); (state.planDays||[]).forEach(d=>d.items.forEach(i=>(i.th||[]).forEach(t=>themes.add(t))));
+  if(themes.has("nature")) ["行山鞋／防滑鞋","水樽","小背包"].forEach(x=>add("🥾 戶外",x));
+  if(themes.has("beach")) ["泳衣","沙灘巾","防水手機袋"].forEach(x=>add("🏖 海灘",x));
+  ["常用藥、腸胃藥、止痛藥","膠布／急救包","洗漱用品","環保袋","水樽"].forEach(x=>add("💊 其他",x));
+  packSet({items, wx, gen:Date.now()}); state.toolMsg = ""; render();
+}
+function renderPackSheet(){
+  const p = packGet();
+  let body;
+  if(!p){
+    body = `<div class="muted" style="font-size:13px;line-height:1.6;margin:8px 0 12px;">按你目的地嘅天氣（用去年同期資料估）、日數同行程主題，自動生成打包清單，你可以打勾、加減。</div>
+      <button class="btn btn-primary" style="width:100%;" onclick="packGenerate()">✨ 生成「${esc(TRIP.name||"呢次旅程")}」打包清單</button>`;
+  } else {
+    const cats = {}; p.items.forEach(x=>{ (cats[x.cat] = cats[x.cat]||[]).push(x); });
+    const done = p.items.filter(x=>x.done).length;
+    body = `<div class="muted" style="font-size:12px;margin:4px 0 10px;">🌡 預計 ${p.wx.tmin}°–${p.wx.tmax}°C · 落雨 ${p.wx.rainDays} 日（${esc(p.wx.src)}）· 已打包 ${done}/${p.items.length}</div>
+      ${Object.keys(cats).map(c=>`<div style="font-weight:800;font-size:13px;margin:12px 0 4px;">${esc(c)}</div>
+        ${cats[c].map(x=>`<div class="pk-row" onclick="packToggle('${x.id}')"><span class="pk-box ${x.done?"on":""}">${x.done?"✓":""}</span><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.55;":""}">${esc(x.t)}</span><button class="mini-btn" onclick="event.stopPropagation();packDel('${x.id}')">✕</button></div>`).join("")}`).join("")}
+      <div style="display:flex;gap:8px;margin-top:14px;"><input id="pk-new" class="input" placeholder="自己加項目…" style="flex:1;min-width:0;" onkeydown="if(event.key==='Enter')packAdd()"><button class="btn btn-primary btn-sm" onclick="packAdd()">加</button></div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px;" onclick="packReset()">🔄 重新按天氣生成</button>`;
+  }
+  return sheet("toolpack", `<h3 style="margin:0;">🧳 打包清單</h3>${state.toolMsg?`<div class="muted" style="margin-top:8px;">${esc(state.toolMsg)}</div>`:""}${body}
+    <button class="btn btn-ghost" style="width:100%;margin-top:12px;" onclick="closeTool()">關閉</button>`, "closeTool()", 90, 70);
+}
+
+/* ---------- 📁 預訂文件夾（IndexedDB，離線可睇） ---------- */
+let DOCS = [];
+function idb(){ return new Promise((res,rej)=>{ const r = indexedDB.open("friday_docs",1); r.onupgradeneeded = ()=>r.result.createObjectStore("docs",{keyPath:"id"}); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }); }
+async function docsLoad(){ try{ const db = await idb(); DOCS = await new Promise((res,rej)=>{ const q = db.transaction("docs").objectStore("docs").getAll(); q.onsuccess = ()=>res(q.result||[]); q.onerror = ()=>rej(q.error); }); }catch(e){ DOCS = []; } }
+async function docPut(d){ const db = await idb(); return new Promise((res,rej)=>{ const tx = db.transaction("docs","readwrite"); tx.objectStore("docs").put(d); tx.oncomplete = res; tx.onerror = ()=>rej(tx.error); }); }
+async function docDel(id){ const db = await idb(); return new Promise((res)=>{ const tx = db.transaction("docs","readwrite"); tx.objectStore("docs").delete(id); tx.oncomplete = res; }); }
+const DOC_TYPES = {flight:"✈️ 機票", hotel:"🏨 酒店", ticket:"🎫 門票", transit:"🚆 交通", other:"📄 其他"};
+function docNew(){ state.docForm = {id:uid("dc"), tripId:packTripId(), type:"flight", title:"", ref:"", date:"", note:"", files:[]}; render(); }
+function docFormField(k,v){ if(state.docForm) state.docForm[k] = v; }
+function docFormType(t){ if(state.docForm){ state.docForm.type = t; render(); } }
+async function docFormFiles(input){
+  const f = state.docForm; if(!f) return;
+  for(const file of Array.from(input.files||[])){
+    try{ if(file.type==="application/pdf" && file.size>4*1024*1024){ toast("PDF 太大（上限 4MB），請截圖上傳"); continue; } f.files.push(await readFileSmart(file, 0.85)); }catch(e){ toast(e.message||"讀取失敗"); }
+  }
+  render();
+}
+function docFormRmFile(i){ state.docForm.files.splice(i,1); render(); }
+async function docSave(){
+  const f = state.docForm; if(!f) return;
+  if(!f.title.trim()){ toast("請填個標題，例如「多倫多→東京 AC001」"); return; }
+  try{ await docPut({...f, title:f.title.trim(), t:Date.now()}); await docsLoad(); state.docForm = null; render(); toast("已儲存 ✅（離線都睇到）"); }catch(e){ toast("儲存失敗，可能係私隱模式或者空間唔夠"); }
+}
+async function docRemove(id){ askConfirm("刪除呢份文件？", async ()=>{ await docDel(id); await docsLoad(); render(); }); }
+function docView(id, i){
+  const d = DOCS.find(x=>x.id===id); const f = d && d.files[i]; if(!f) return;
+  if(f.mime==="application/pdf"){ try{ const b = atob(f.data.split(",")[1]), u = new Uint8Array(b.length); for(let k=0;k<b.length;k++) u[k]=b.charCodeAt(k); window.open(URL.createObjectURL(new Blob([u],{type:"application/pdf"})), "_blank"); }catch(e){ toast("開唔到 PDF"); } }
+  else setState({docViewer:{data:f.data, mime:f.mime, name:f.name}});
+}
+function renderDocsSheet(){
+  const f = state.docForm;
+  if(f){
+    return sheet("tooldocform", `<h3 style="margin:0 0 8px;">➕ 新增預訂文件</h3>
+      <div class="ex-chips">${Object.keys(DOC_TYPES).map(t=>`<span class="chip ${f.type===t?"selected":""}" onclick="docFormType('${t}')">${DOC_TYPES[t]}</span>`).join("")}</div>
+      <label class="field-label" style="display:block;margin-top:8px;">標題</label><input class="input" style="width:100%;" value="${esc(f.title)}" oninput="docFormField('title',this.value)" placeholder="例如：AC001 多倫多→東京">
+      <label class="field-label" style="display:block;margin-top:8px;">預訂編號（可選）</label><input class="input" style="width:100%;" value="${esc(f.ref)}" oninput="docFormField('ref',this.value)">
+      <label class="field-label" style="display:block;margin-top:8px;">日期／時間（可選）</label><input class="input" style="width:100%;" value="${esc(f.date)}" oninput="docFormField('date',this.value)" placeholder="例如：2027-03-02 22:40">
+      <label class="field-label" style="display:block;margin-top:8px;">備註（可選）</label><input class="input" style="width:100%;" value="${esc(f.note)}" oninput="docFormField('note',this.value)">
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">${f.files.map((x,i)=>`<div style="position:relative;">${x.mime==="application/pdf"?`<div class="doc-chip">📄 ${esc(x.name)}</div>`:`<img src="${x.data}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;">`}<button class="mini-btn" style="position:absolute;top:-6px;right:-6px;" onclick="docFormRmFile(${i})">✕</button></div>`).join("")}</div>
+      <label class="btn btn-outline btn-sm" style="display:block;text-align:center;margin-top:10px;">📎 上載截圖／PDF<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="docFormFiles(this)"></label>
+      <div class="two" style="margin-top:14px;"><button class="btn btn-ghost" onclick="state.docForm=null;render()">取消</button><button class="btn btn-primary" onclick="docSave()">儲存</button></div>`, "state.docForm=null;render()", 92, 72);
+  }
+  const list = DOCS.filter(d=>d.tripId===packTripId()).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  return sheet("tooldocs", `<h3 style="margin:0;">📁 預訂文件夾</h3>
+    <div class="muted" style="font-size:12px;margin:4px 0 10px;">機票、酒店確認、門票 QR 放呢度，儲喺你部手機，冇網絡都開到。</div>
+    ${list.length ? list.map(d=>`<div class="card" style="margin-bottom:8px;padding:12px;">
+        <div style="display:flex;align-items:center;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-weight:800;">${DOC_TYPES[d.type]||"📄"} ${esc(d.title)}</div>
+          <div class="muted" style="font-size:12px;">${d.date?esc(d.date)+" · ":""}${d.ref?"編號 "+esc(d.ref):""}${d.note?" · "+esc(d.note):""}</div></div>
+          <button class="mini-btn" onclick="docRemove('${d.id}')">🗑</button></div>
+        ${d.files.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">${d.files.map((x,i)=>`<div onclick="docView('${d.id}',${i})" style="cursor:pointer;">${x.mime==="application/pdf"?`<div class="doc-chip">📄 ${esc(x.name)}</div>`:`<img src="${x.data}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;">`}</div>`).join("")}</div>` : ""}
+      </div>`).join("") : `<div class="stop-empty" style="margin:10px 0;">未有文件，撳下面新增</div>`}
+    <button class="btn btn-primary" style="width:100%;margin-top:6px;" onclick="docNew()">➕ 新增預訂文件</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:8px;" onclick="closeTool()">關閉</button>`, "closeTool()", 90, 70);
+}
+
+/* ---------- 📥 批量匯入景點 ---------- */
+function parseMapsLine(line){
+  const s = line.trim(); if(!s) return null;
+  if(/^https?:\/\//i.test(s)){
+    if(/maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs/i.test(s)) return {err:"短連結未能直接讀取，請開連結後複製完整網址，或者直接貼地點名稱"};
+    let name = null; const pm = s.match(/\/maps\/place\/([^\/@?]+)/); if(pm){ try{ name = decodeURIComponent(pm[1].replace(/\+/g," ")); }catch(e){ name = pm[1]; } }
+    const ll = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if(ll) return {name: name || ("地點 "+(+ll[1]).toFixed(4)+","+(+ll[2]).toFixed(4)), lat:+ll[1], lng:+ll[2]};
+    if(name) return {q:name};
+    return {err:"讀唔到呢條連結入面嘅地點"};
+  }
+  return {q:s.replace(/^[\-\*\d\.\)\s]+/,"")};
+}
+async function geocodeLine(q){
+  const c = TRIP.dest, d = 0.35;
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-HK,en&viewbox="+(c.lng-d)+","+(c.lat+d)+","+(c.lng+d)+","+(c.lat-d)+"&q="+encodeURIComponent(q);
+  const res = await fetch(url); if(!res.ok) throw 0; const j = await res.json(); if(!j.length) return null;
+  const r = j[0]; const km = haversineKm({lat:c.lat,lng:c.lng},{lat:+r.lat,lng:+r.lon});
+  if(km>120) return null;   // 太遠，好可能搵錯
+  return {name:(r.name||q), lat:+r.lat, lng:+r.lon, addr:r.display_name||""};
+}
+function importDayPick(v){ state.importDay = +v; }
+async function runImport(){
+  const ta = document.getElementById("imp-text"); const lines = (ta ? ta.value : "").split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){ toast("請貼上地點名稱或 Google 地圖連結（一行一個）"); return; }
+  if(!state.activeTripId || !state.planDays.length){ toast("請先建立旅程"); return; }
+  const di = state.importDay!=null ? state.importDay : state.activeDay; const results = [];
+  state.importRes = {busy:true, results}; state.importText = ta.value; render();
+  const pool = (typeof builtinPool==="function" && state.activeTripId) ? builtinPool(builtinKey(TRIP.dest)) : [];
+  for(const line of lines){
+    const p = parseMapsLine(line); let item = null, err = null;
+    try{
+      if(!p) continue;
+      if(p.err) err = p.err;
+      else if(p.lat!=null) item = {name:p.name, lat:p.lat, lng:p.lng, addr:""};
+      else {
+        const hit = pool.find(x=>x.name===p.q || (x.es && x.es.toLowerCase()===p.q.toLowerCase()));
+        if(hit) item = {name:hit.name, lat:hit.lat, lng:hit.lng, addr:hit.addr||""};
+        else { item = await geocodeLine(p.q); if(!item) err = "搵唔到（可以加城市名或者用英文名）"; await new Promise(r=>setTimeout(r,1100)); }
+      }
+    }catch(e){ err = "網絡出錯，稍後再試"; }
+    results.push({line, ok:!!item, name:item&&item.name, err});
+    if(item){
+      const it = mkItem({type:"spot", title:item.name, lat:item.lat, lng:item.lng, addr:item.addr||""});
+      const day = state.planDays[di]; state.planDays = replaceDay(di, {...day, items:[...day.items, it]});
+    }
+    render();
+  }
+  scheduleDay(di); state.importRes = {busy:false, results}; persistTrip && persistTrip();
+  setState({planDays:[...state.planDays]});
+  toast("匯入完成："+results.filter(r=>r.ok).length+"/"+results.length+" 個");
+}
+function renderImportSheet(){
+  const R = state.importRes, days = state.planDays||[];
+  return sheet("toolimport", `<h3 style="margin:0;">📥 批量匯入景點</h3>
+    <div class="muted" style="font-size:12px;line-height:1.6;margin:4px 0 10px;">一行一個：可以貼地點名稱（例如「清水寺」），或者 Google 地圖嘅完整網址（maps.app.goo.gl 短連結讀唔到）。會喺目的地附近搵位置，搵唔到會話你知。</div>
+    <textarea id="imp-text" class="input" style="width:100%;min-height:130px;" placeholder="清水寺\nhttps://www.google.com/maps/place/Fushimi+Inari/@34.967,135.773,17z\n錦市場">${esc(state.importText||"")}</textarea>
+    <label class="field-label" style="display:block;margin-top:10px;">加入邊一日？</label>
+    <select class="input" style="width:100%;" onchange="importDayPick(this.value)">${days.map((d,i)=>`<option value="${i}" ${i===(state.importDay!=null?state.importDay:state.activeDay)?"selected":""}>${esc(d.date)}</option>`).join("")}</select>
+    <button class="btn btn-primary" style="width:100%;margin-top:12px;" ${R&&R.busy?"disabled":""} onclick="runImport()">${R&&R.busy?"匯入緊…（每個地點約 1 秒）":"🚀 開始匯入"}</button>
+    ${R ? `<div style="margin-top:12px;">${R.results.map(x=>`<div style="font-size:13px;padding:4px 0;">${x.ok?"✅":"⚠️"} ${esc(x.name||x.line)}${x.err?` <span class="muted">· ${esc(x.err)}</span>`:""}</div>`).join("")}</div>` : ""}
+    <button class="btn btn-ghost" style="width:100%;margin-top:10px;" onclick="state.importRes=null;closeTool()">關閉</button>`, "closeTool()", 92, 70);
+}
 
 /* ===================== EXPLORE (recommendations) ===================== */
 function exCities(){ return POPULAR_DEST.filter(d=>builtinKey(d)).map(d=>({key:builtinKey(d), d})); }
@@ -5871,10 +6172,11 @@ function render(){
     case "plan": html = renderPlanScreen(); break;
     case "guide": html = renderGuideScreen(); break;
     case "explore": html = renderExploreScreen(); break;
+    case "sos": html = renderSosScreen(); break;
     case "settings": html = renderSettingsScreen(); break;
     default: html = renderMapScreen();
   }
-  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderTimeEdit() + renderGpsPrompt() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
+  app.innerHTML = html + renderUploadModal() + renderAlbumViewModal() + renderAddMenu() + renderPkApply() + renderTourSheet() + renderTimeEdit() + renderToolSheets() + renderGpsPrompt() + renderChatModal() + renderAdvModal() + renderSplitModal() + renderShareModal() + renderImportModal() + renderCtxMenu() + renderRenameModal() + renderZoneModal() + renderItemModal() + renderDetailModal() + renderStayModal()
     + renderDirectionsModal() + renderTaxiCard() + renderDocViewer() + renderConfirmModal();
   document.body.setAttribute("data-theme", state.theme);
   app.querySelectorAll("[data-keepscroll]").forEach(el=>{
