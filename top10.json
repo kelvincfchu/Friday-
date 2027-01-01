@@ -1,0 +1,165 @@
+{
+ "updated": "2026-12-31",
+ "method": "綜合 Tripadvisor、Trip.com Trip.Best、Visit London、Headout 等評分同排名；只可以揀 spots-index.json 入面嘅景點 id，順序即係排名（第 1 至 10）",
+ "sources": [
+  "Tripadvisor",
+  "Trip.com Trip.Best",
+  "Visit London",
+  "Headout"
+ ],
+ "cities": {
+  "chi": {
+   "top": [
+    "bean",
+    "artinst",
+    "cruise",
+    "hancock",
+    "field",
+    "riverwalk",
+    "buckingham",
+    "navypier",
+    "skydeck",
+    "shedd"
+   ],
+   "unmatched": []
+  },
+  "kyoto": {
+   "top": [
+    "ky_fushimi",
+    "ky_kiyomizu",
+    "ky_kinkaku",
+    "ky_bamboo",
+    "ky_gion",
+    "ky_ninen",
+    "ky_nijo",
+    "ky_sanju",
+    "ky_nishiki",
+    "ky_railway"
+   ],
+   "unmatched": [
+    "嵯峨野觀光小火車（Arashiyama Sagano Romantic Train）",
+    "八坂神社"
+   ]
+  },
+  "tokyo": {
+   "top": [
+    "shibuyasky",
+    "senso",
+    "skytree",
+    "ghibli",
+    "teamlab",
+    "crossing",
+    "meiji",
+    "tokyotower",
+    "tsukiji",
+    "gyoen"
+   ],
+   "unmatched": [
+    "東京迪士尼樂園",
+    "東京迪士尼海洋",
+    "哈利波特影城 Warner Bros. Studio Tour",
+    "Sanrio Puroland"
+   ]
+  },
+  "osaka": {
+   "top": [
+    "os_usj",
+    "os_kaiyukan",
+    "os_castle",
+    "os_doton",
+    "os_umeda",
+    "os_tsuten",
+    "os_shinsai",
+    "os_harukas",
+    "os_kuromon",
+    "os_america"
+   ],
+   "unmatched": []
+  },
+  "seoul": {
+   "top": [
+    "sl_namsan",
+    "sl_gyeongbok",
+    "sl_myeong",
+    "sl_bukchon",
+    "sl_everland",
+    "sl_lotte",
+    "sl_changdeok",
+    "sl_insa",
+    "sl_hongdae",
+    "sl_gwangjang"
+   ],
+   "unmatched": [
+    "亂打秀 Nanta",
+    "Wild Wild Show",
+    "樂天世界"
+   ]
+  },
+  "nyc": {
+   "top": [
+    "ny_central",
+    "ny_met",
+    "ny_empire",
+    "ny_liberty",
+    "ny_rock",
+    "ny_bbridge",
+    "ny_moma",
+    "ny_amnh",
+    "ny_grand",
+    "ny_times"
+   ],
+   "unmatched": [
+    "SUMMIT One Vanderbilt"
+   ]
+  },
+  "paris": {
+   "top": [
+    "pa_eiffel",
+    "pa_louvre",
+    "pa_notre",
+    "pa_vers",
+    "pa_arc",
+    "pa_orsay",
+    "pa_seine",
+    "pa_montm",
+    "pa_disney",
+    "pa_saintech"
+   ],
+   "unmatched": []
+  },
+  "london": {
+   "top": [
+    "ld_bm",
+    "ld_tower",
+    "ld_abbey",
+    "ld_bp",
+    "ld_eye",
+    "ld_windsor",
+    "ld_ng",
+    "ld_stp",
+    "ld_tate",
+    "ld_bigben"
+   ],
+   "unmatched": []
+  },
+  "mex": {
+   "top": [
+    "anthro",
+    "chapultepec",
+    "templo",
+    "bellas",
+    "zocalo",
+    "torre",
+    "teotihuacan",
+    "frida",
+    "coyoacan",
+    "xochimilco"
+   ],
+   "unmatched": [
+    "墨西哥城大教堂",
+    "國家宮",
+    "獨立天使紀念碑"
+   ]
+  }
+ }
+}

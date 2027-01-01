@@ -3349,7 +3349,7 @@ function guideTabs(){
 function setGuideFind(){ setState({guideTab:"find"}); ensurePool(); }
 
 /* ----- 景點資料 ----- */
-function builtinPool(key){
+function builtinPoolRaw(key){
   if(typeof CITIES!=="undefined" && CITIES[key]) return cityPool(key);
   if(key==="chi") return CHICAGO_SPOTS.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""}));
   if(key==="tokyo") return TOKYO_SPOTS.map((x,i)=>({id:x[0], name:x[1], es:x[2], lat:x[3], lng:x[4], th:x[5], cost:x[6], dur:x[7], ticket:!!x[8], hint:x[9], addr:x[10], se:x[11]||null, far:!!x[12], rank:i, tag:""}));
@@ -3572,6 +3572,8 @@ function applyPackage(){
   state.pk = null; setState({pkApply:null, wiz:null, screen:"plan", planViewMode:"map", activeDay:0, trips:state.trips, planDays:[...days], stays:[...state.stays], clock:{mode:"demo", demoISO:demoDayISO()+"T08:00"}});
   toast("已用套餐建立旅程，每一項都可以自己改");
 }
+
+function builtinPool(key){ return (typeof applyTopOrder==="function") ? applyTopOrder(key, builtinPoolRaw(key)) : builtinPoolRaw(key); }
 
 /* ===================== 更多內置城市（人手整理；價錢同開放時間係約數，出發前請以官方資料為準）===================== */
 /* 景點格式：id, 名, 當地／英文名, lat, lng, 類型th, 費用(當地貨幣), 分鐘, 要票, 備註, 地址, 季節se, 遠 */
@@ -3929,7 +3931,7 @@ function wizSpotMeta(x){
   const k = builtinKey(pk().dest);
   const thm = (x.th||[]).slice(0,3).map(t=>THEMES[t]?THEMES[t].em:"").join("");
   const cost = k ? (x.cost ? fmtAmtRaw(x.cost) : "免費") : "";
-  return `${thm} ${x.dur?`約 ${fmtMin(x.dur)}`:""}${cost?` · ${cost}`:""}${x.ticket?" · 🎫 建議預約":""}`;
+  return `${x.top?"🏆 No."+x.top+" ":""}${thm} ${x.dur?`約 ${fmtMin(x.dur)}`:""}${cost?` · ${cost}`:""}${x.ticket?" · 🎫 建議預約":""}`;
 }
 function renderWizSpots(){
   const w = state.wiz, p = pk(), d = p.dest;
@@ -4077,6 +4079,196 @@ function renderTourSheet(){
     <button class="btn btn-primary" style="margin-top:14px;" onclick="tourApply()">✨ 用呢個行程</button>
     <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px;" onclick="closeTour()">返回</button>`, "closeTour()", 88, 60);
 }
+
+/* ===================== Top 10 排名（綜合評論網站；開 app 會讀取最新 top10.json）===================== */
+const TOP10_LS = "friday_top10_v1";
+let TOP10 = {
+ "updated": "2026-12-31",
+ "method": "綜合 Tripadvisor、Trip.com Trip.Best、Visit London、Headout 等評分同排名；只可以揀 spots-index.json 入面嘅景點 id，順序即係排名（第 1 至 10）",
+ "sources": [
+  "Tripadvisor",
+  "Trip.com Trip.Best",
+  "Visit London",
+  "Headout"
+ ],
+ "cities": {
+  "chi": {
+   "top": [
+    "bean",
+    "artinst",
+    "cruise",
+    "hancock",
+    "field",
+    "riverwalk",
+    "buckingham",
+    "navypier",
+    "skydeck",
+    "shedd"
+   ],
+   "unmatched": []
+  },
+  "kyoto": {
+   "top": [
+    "ky_fushimi",
+    "ky_kiyomizu",
+    "ky_kinkaku",
+    "ky_bamboo",
+    "ky_gion",
+    "ky_ninen",
+    "ky_nijo",
+    "ky_sanju",
+    "ky_nishiki",
+    "ky_railway"
+   ],
+   "unmatched": [
+    "嵯峨野觀光小火車（Arashiyama Sagano Romantic Train）",
+    "八坂神社"
+   ]
+  },
+  "tokyo": {
+   "top": [
+    "shibuyasky",
+    "senso",
+    "skytree",
+    "ghibli",
+    "teamlab",
+    "crossing",
+    "meiji",
+    "tokyotower",
+    "tsukiji",
+    "gyoen"
+   ],
+   "unmatched": [
+    "東京迪士尼樂園",
+    "東京迪士尼海洋",
+    "哈利波特影城 Warner Bros. Studio Tour",
+    "Sanrio Puroland"
+   ]
+  },
+  "osaka": {
+   "top": [
+    "os_usj",
+    "os_kaiyukan",
+    "os_castle",
+    "os_doton",
+    "os_umeda",
+    "os_tsuten",
+    "os_shinsai",
+    "os_harukas",
+    "os_kuromon",
+    "os_america"
+   ],
+   "unmatched": []
+  },
+  "seoul": {
+   "top": [
+    "sl_namsan",
+    "sl_gyeongbok",
+    "sl_myeong",
+    "sl_bukchon",
+    "sl_everland",
+    "sl_lotte",
+    "sl_changdeok",
+    "sl_insa",
+    "sl_hongdae",
+    "sl_gwangjang"
+   ],
+   "unmatched": [
+    "亂打秀 Nanta",
+    "Wild Wild Show",
+    "樂天世界"
+   ]
+  },
+  "nyc": {
+   "top": [
+    "ny_central",
+    "ny_met",
+    "ny_empire",
+    "ny_liberty",
+    "ny_rock",
+    "ny_bbridge",
+    "ny_moma",
+    "ny_amnh",
+    "ny_grand",
+    "ny_times"
+   ],
+   "unmatched": [
+    "SUMMIT One Vanderbilt"
+   ]
+  },
+  "paris": {
+   "top": [
+    "pa_eiffel",
+    "pa_louvre",
+    "pa_notre",
+    "pa_vers",
+    "pa_arc",
+    "pa_orsay",
+    "pa_seine",
+    "pa_montm",
+    "pa_disney",
+    "pa_saintech"
+   ],
+   "unmatched": []
+  },
+  "london": {
+   "top": [
+    "ld_bm",
+    "ld_tower",
+    "ld_abbey",
+    "ld_bp",
+    "ld_eye",
+    "ld_windsor",
+    "ld_ng",
+    "ld_stp",
+    "ld_tate",
+    "ld_bigben"
+   ],
+   "unmatched": []
+  },
+  "mex": {
+   "top": [
+    "anthro",
+    "chapultepec",
+    "templo",
+    "bellas",
+    "zocalo",
+    "torre",
+    "teotihuacan",
+    "frida",
+    "coyoacan",
+    "xochimilco"
+   ],
+   "unmatched": [
+    "墨西哥城大教堂",
+    "國家宮",
+    "獨立天使紀念碑"
+   ]
+  }
+ }
+};
+
+(function(){ try{ const c = JSON.parse(localStorage.getItem(TOP10_LS)||"null"); if(c && c.cities && c.updated > TOP10.updated) TOP10 = c; }catch(e){} })();
+function topList(key){ const t = TOP10.cities && TOP10.cities[key]; return t ? t.top : []; }
+function topRank(key, id){ const i = topList(key).indexOf(id); return i>=0 ? i+1 : 0; }
+function applyTopOrder(key, pool){
+  const t = topList(key); if(!t.length) return pool;
+  const pos = id=>{ const i = t.indexOf(id); return i<0 ? 999 : i; };
+  return pool.map((x,i)=>({x,i})).sort((a,b)=>pos(a.x.id)-pos(b.x.id) || a.i-b.i).map((o,n)=>({...o.x, rank:n, top:topRank(key,o.x.id)||undefined}));
+}
+async function loadTop10(){
+  if(!/^https?:/.test(location.protocol)) return;
+  try{
+    const r = await fetch("top10.json?t="+Date.now(), {cache:"no-store"}); if(!r.ok) return;
+    const j = await r.json();
+    if(j && j.cities && j.updated && j.updated >= TOP10.updated && JSON.stringify(j)!==JSON.stringify(TOP10)){
+      TOP10 = j; try{ localStorage.setItem(TOP10_LS, JSON.stringify(j)); }catch(e){}
+      if(!modalOpen()) render();
+    }
+  }catch(e){}
+}
+setTimeout(loadTop10, 1500);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) loadTop10(); });
 
 /* ===================== 智能層：相片浮水印 / 交通資訊 / 下一步倒數 / 小助手 ===================== */
 function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} }
@@ -4714,7 +4906,7 @@ function renderExploreScreen(){
       ${thumbOfSpot(x,"lg")}
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13.5px;">${esc(x.name)}${x.far?' <em class="sp-far">一日遊</em>':""}</div>
-        <div class="muted" style="font-size:11.5px;margin-top:2px;">${thm} ${x.dur?`約 ${fmtMin(x.dur)} · `:""}${exFmt(x.cost,key)}${x.ticket?" · 🎫 建議預約":""}</div>
+        <div class="muted" style="font-size:11.5px;margin-top:2px;">${x.top?`<b style="color:#E8A317">🏆 No.${x.top}</b> · `:""}${thm} ${x.dur?`約 ${fmtMin(x.dur)} · `:""}${exFmt(x.cost,key)}${x.ticket?" · 🎫 建議預約":""}</div>
         <div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(x.hint||"")}</div>
         <div style="display:flex;gap:8px;margin-top:8px;">
           ${add?`<button class="btn btn-outline btn-sm" style="flex:1" onclick="exAddSpot('${x.id}','${key}')">加入行程</button>`:""}
@@ -4915,13 +5107,13 @@ const CITY_GUIDE = {
 };
 function exGuideHtml(key){
   const g = CITY_GUIDE[key]; if(!g) return "";
-  const pool = builtinPool(key).filter(x=>!x.far).slice(0,5), food = builtinFood(key).slice(0,3);
+  const pool = (topList(key).length ? topList(key).map(id=>builtinPool(key).find(x=>x.id===id)).filter(Boolean) : builtinPool(key).filter(x=>!x.far).slice(0,5)), food = builtinFood(key).slice(0,3);
   return `<div class="card guide-card">
     <div class="gd-row"><b>📅 最佳時間</b><span>${g.best}</span></div>
     <div class="gd-row"><b>🚇 交通</b><span>${g.go}</span></div>
     <div class="gd-row"><b>💡 小提醒</b><span>${g.tip}</span></div>
-    <div class="gd-h">必去 Top ${pool.length}</div>
-    ${pool.map((x,i)=>`<div class="gd-spot">${thumbOfSpot(x,"sm")}<div><b>${i+1}. ${esc(x.name)}</b><div class="muted" style="font-size:11.5px;">${esc(x.hint||"")}</div></div></div>`).join("")}
+    <div class="gd-h">🏆 必去 Top ${pool.length}</div><div class="muted" style="font-size:11px;margin:-4px 0 8px;">綜合 ${esc((TOP10.sources||[]).join("、"))} · 更新 ${esc(TOP10.updated||"")}</div>
+    ${pool.map((x,i)=>`<div class="gd-spot">${thumbOfSpot(x,"sm")}<div><b>${i+1}. ${esc(x.name)}${x.far?" · 一日遊":""}</b><div class="muted" style="font-size:11.5px;">${esc(x.hint||"")}</div></div></div>`).join("")}
     <div class="gd-h">必食推介</div>
     <div class="muted" style="font-size:12.5px;line-height:1.7;">${food.map(f=>"🍽 "+esc(f.name)).join("　")}</div>
     <p class="muted" style="font-size:11px;margin:10px 0 0;">攻略係一般參考，交通同票價出發前請再確認。</p>
